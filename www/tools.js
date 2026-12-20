@@ -1,0 +1,1427 @@
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const toolStage = $("tool-stage");
+  const nativeAdCard = $("native-ad-card");
+  const lobbyNodes = document.querySelectorAll(".lobby-intro, .tool-group, .info-section");
+  const scriptLoads = new Map();
+  const mediaUrls = new WeakMap();
+  const imageUrls = new WeakMap();
+  const activeUrls = new Set();
+  const framePreviewUrls = [];
+  const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+  const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
+  const TOOL_IDS = ["splitter", "trim", "audio", "frames", "resize", "gif", "compress", "convert", "crop", "editor", "pdf", "passport", "background"];
+  const IMAGE_PASTE_TARGETS = {
+    compress: "compress-file",
+    convert: "convert-file",
+    crop: "crop-file",
+    editor: "editor-file",
+    pdf: "pdf-files",
+    passport: "passport-file",
+    background: "bg-file"
+  };
+
+  let activeTool = null;
+  let frameBlobs = [];
+  let bgForeground = null;
+  let bgSourceImage = null;
+  let bgReplacementImage = null;
+  let cropSourceImage = null;
+  let editorSourceImage = null;
+  let passportSourceImage = null;
+  let pdfItems = []; // [{ id, file, url }]
+  let pdfIdCounter = 1;
+
+  function status(id, message, error) {
+    const node = $(id);
+    if (!node) return;
+    node.textContent = message;
+    node.classList.toggle("error", Boolean(error));
+  }
+
+  function bytes(size) {
+    return size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / 1048576).toFixed(2)} MB`;
+  }
+
+  function savePref(key, value) {
+    try { localStorage.setItem(`cf_${key}`, String(value)); } catch (_e) {}
+  }
+
+  function loadPref(key, fallback) {
+    try {
+      const val = localStorage.getItem(`cf_${key}`);
+      return val !== null ? val : fallback;
+    } catch (_e) { return fallback; }
+  }
+
+  function createObjectUrl(blob) {
+    const url = URL.createObjectURL(blob);
+    activeUrls.add(url);
+    return url;
+  }
+
+  function revokeUrl(url) {
+    if (!url) return;
+    try { URL.revokeObjectURL(url); } catch (_e) {}
+    activeUrls.delete(url);
+  }
+
+  function download(blob, filename) {
+    if (!blob || !blob.size) throw new Error("The browser could not create an export. Try a different file or format.");
+    const url = createObjectUrl(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => revokeUrl(url), 1800);
+  }
+
+  function safeName(file, suffix, extension) {
+    const base = (file && file.name ? file.name : "clipforge").replace(/\.[^.]+$/, "").replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-");
+    return `${base}-${suffix}.${extension}`;
+  }
+
+  function setPickedLabel(inputId, files) {
+    const labelMap = {
+      "trim-file": "trim-picked",
+      "audio-file": "audio-picked",
+      "frame-file": "frame-picked",
+      "resize-file": "resize-picked",
+      "gif-file": "gif-picked",
+      "compress-file": "compress-picked",
+      "convert-file": "convert-picked",
+      "crop-file": "crop-picked",
+      "editor-file": "editor-picked",
+      "pdf-files": "pdf-picked",
+      "passport-file": "passport-picked",
+      "bg-file": "bg-picked"
+    };
+    const el = $(labelMap[inputId]);
+    if (!el) return;
+    if (!files || !files.length) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    el.hidden = false;
+    el.textContent = files.length === 1
+      ? `Selected: ${files[0].name} (${bytes(files[0].size)})`
+      : `Selected: ${files.length} files`;
+  }
+
+  function loadScript(src, test) {
+    if (test()) return Promise.resolve();
+    if (scriptLoads.has(src)) return scriptLoads.get(src);
+    const promise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = true;
+      script.onload = () => test() ? resolve() : reject(new Error("The optional library did not initialize correctly."));
+      script.onerror = () => {
+        scriptLoads.delete(src);
+        reject(new Error("Could not load the optional library. Check your internet connection and retry."));
+      };
+      document.head.append(script);
+    });
+    scriptLoads.set(src, promise);
+    return promise;
+  }
+
+  function bindCompareSlider(rangeId, afterLayerId, dividerId) {
+    const range = $(rangeId);
+    const layer = $(afterLayerId);
+    const divider = $(dividerId);
+    if (!range || !layer || !divider) return;
+    const apply = () => {
+      const v = Number(range.value);
+      layer.style.clipPath = `inset(0 0 0 ${v}%)`;
+      divider.style.left = `${v}%`;
+    };
+    range.addEventListener("input", apply);
+    apply();
+  }
+  bindCompareSlider("compress-compare-range", "compress-after-layer", "compress-divider");
+  bindCompareSlider("bg-compare-range", "bg-after-layer", "bg-divider");
+
+  // Drag-and-drop wiring for all upload-drop zones
+  document.querySelectorAll(".upload-drop[data-drop-for]").forEach((zone) => {
+    const input = $(zone.dataset.dropFor);
+    if (!input) return;
+    ["dragenter", "dragover"].forEach((name) => {
+      zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.add("is-dragging"); });
+    });
+    ["dragleave", "drop"].forEach((name) => {
+      zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.remove("is-dragging"); });
+    });
+    zone.addEventListener("drop", (e) => {
+      const dropped = e.dataTransfer && e.dataTransfer.files;
+      if (!dropped || !dropped.length) return;
+      const transfer = new DataTransfer();
+      Array.from(input.multiple ? dropped : [dropped[0]]).forEach((f) => transfer.items.add(f));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  });
+
+  // Ctrl+V Clipboard image paste into active image tool
+  window.addEventListener("paste", (event) => {
+    if (!activeTool || !IMAGE_PASTE_TARGETS[activeTool]) return;
+    const items = event.clipboardData && event.clipboardData.items;
+    if (!items) return;
+    const imageFiles = [];
+    for (let i = 0; i < items.length; i += 1) {
+      if (items[i].type && items[i].type.startsWith("image/")) {
+        const f = items[i].getAsFile();
+        if (f) imageFiles.push(new File([f], `pasted-image-${Date.now()}.png`, { type: f.type || "image/png" }));
+      }
+    }
+    if (!imageFiles.length) return;
+    const input = $(IMAGE_PASTE_TARGETS[activeTool]);
+    if (!input) return;
+    const transfer = new DataTransfer();
+    if (input.multiple && input.files) {
+      Array.from(input.files).forEach((existing) => transfer.items.add(existing));
+    }
+    (input.multiple ? imageFiles : [imageFiles[0]]).forEach((f) => transfer.items.add(f));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  function loadVideo(input, video, messageId, onMetadata) {
+    input.addEventListener("change", () => {
+      const file = input.files && input.files[0];
+      setPickedLabel(input.id, input.files);
+      if (!file) return;
+      if (file.size > MAX_VIDEO_BYTES) {
+        status(messageId, "This video is larger than 500 MB. Try a shorter or smaller file to protect your device's memory.", true);
+        input.value = "";
+        setPickedLabel(input.id, null);
+        return;
+      }
+      if (!file.type.startsWith("video/") && !/\.(mp4|webm|mov|m4v)$/i.test(file.name)) {
+        status(messageId, "Choose a supported video file (MP4, WebM or MOV).", true);
+        input.value = "";
+        setPickedLabel(input.id, null);
+        return;
+      }
+      const oldUrl = mediaUrls.get(video);
+      if (oldUrl) revokeUrl(oldUrl);
+      const url = createObjectUrl(file);
+      mediaUrls.set(video, url);
+      video.src = url;
+      video.load();
+      video.hidden = false;
+      status(messageId, "Loading video metadata…");
+      video.onloadedmetadata = () => {
+        if (!Number.isFinite(video.duration) || !video.videoWidth || !video.videoHeight) {
+          status(messageId, "This video has unavailable metadata. Try a supported MP4 or WebM file.", true);
+          return;
+        }
+        status(messageId, "");
+        if (onMetadata) onMetadata(file);
+      };
+      video.onerror = () => status(messageId, "This video codec is not supported by your browser. Try a recent Chrome, Edge or Firefox with an MP4 or WebM file.", true);
+    });
+  }
+
+  function loadImageFile(file) {
+    if (!file) return Promise.reject(new Error("Choose an image first."));
+    if (!file.type.startsWith("image/") && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
+      return Promise.reject(new Error("Choose a supported image file."));
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      return Promise.reject(new Error("This image is larger than 50 MB. Choose a smaller image for a smooth edit."));
+    }
+    const url = createObjectUrl(file);
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        if (image.naturalWidth * image.naturalHeight > 60000000) {
+          revokeUrl(url);
+          reject(new Error("This image has too many pixels for a safe browser edit. Resize it and try again."));
+          return;
+        }
+        revokeUrl(url);
+        resolve({ image, file });
+      };
+      image.onerror = () => {
+        revokeUrl(url);
+        reject(new Error("The image could not be decoded by this browser."));
+      };
+      image.src = url;
+    });
+  }
+
+  function loadImage(input) {
+    const file = input.files && input.files[0];
+    return loadImageFile(file);
+  }
+
+  function canvasBlob(canvas, type, quality) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("This browser cannot export that image format.")), type, quality);
+    });
+  }
+
+  function seek(video, time) {
+    if (Math.abs(video.currentTime - time) < 0.02) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const done = () => { cleanup(); resolve(); };
+      const fail = () => { cleanup(); reject(new Error("The video could not seek to that time. Try a different file.")); };
+      const cleanup = () => {
+        video.removeEventListener("seeked", done);
+        video.removeEventListener("error", fail);
+      };
+      video.addEventListener("seeked", done, { once: true });
+      video.addEventListener("error", fail, { once: true });
+      video.currentTime = Math.max(0, Math.min(time, video.duration));
+    });
+  }
+
+  function recorderType(kind) {
+    if (typeof MediaRecorder === "undefined") throw new Error("This browser does not support media recording. Try a recent Chrome, Edge or Firefox.");
+    const preferred = kind === "audio"
+      ? ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]
+      : ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+    const type = preferred.find((mime) => MediaRecorder.isTypeSupported(mime));
+    if (!type && MediaRecorder.isTypeSupported) throw new Error("Your browser cannot export this recording format. Try a recent browser with WebM codec support.");
+    return type ? { mimeType: type } : {};
+  }
+
+  function recordRange(video, start, end, mute, audioOnly, playbackRate) {
+    const capture = video.captureStream || video.mozCaptureStream;
+    if (!capture) return Promise.reject(new Error("This browser cannot capture video. Try a recent Chrome, Edge or Firefox."));
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > video.duration) {
+      return Promise.reject(new Error("Choose a valid start and end within the video's duration."));
+    }
+    return seek(video, start).then(() => new Promise(async (resolve, reject) => {
+      let stream;
+      const wasMuted = video.muted;
+      const previousRate = video.playbackRate;
+      const chunks = [];
+      try {
+        video.muted = Boolean(mute);
+        video.playbackRate = playbackRate || 1;
+        const source = capture.call(video);
+        stream = audioOnly ? new MediaStream(source.getAudioTracks()) : source;
+        if (!stream.getTracks().length) throw new Error(audioOnly ? "This video has no audio track to extract." : "The browser could not capture this video.");
+        const recorder = new MediaRecorder(stream, recorderType(audioOnly ? "audio" : "video"));
+        recorder.ondataavailable = (event) => { if (event.data && event.data.size) chunks.push(event.data); };
+        recorder.onerror = () => {
+          video.pause();
+          if (recorder.state !== "inactive") recorder.stop();
+          reject(new Error("The browser could not encode this media. Try another supported codec."));
+        };
+        recorder.onstop = () => {
+          video.pause();
+          video.muted = wasMuted;
+          video.playbackRate = previousRate;
+          stream.getTracks().forEach((track) => track.stop());
+          resolve(new Blob(chunks, { type: recorder.mimeType || (audioOnly ? "audio/webm" : "video/webm") }));
+        };
+        recorder.start();
+        await video.play();
+        const tick = () => {
+          if (video.error) { video.pause(); if (recorder.state !== "inactive") recorder.stop(); return; }
+          if (video.ended || video.currentTime >= end) { video.pause(); if (recorder.state !== "inactive") recorder.stop(); }
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      } catch (error) {
+        video.pause();
+        video.muted = wasMuted;
+        video.playbackRate = previousRate;
+        if (stream) stream.getTracks().forEach((track) => track.stop());
+        reject(error);
+      }
+    }));
+  }
+
+  // Hash routing + Lobby switching
+  function resetToLobby(updateHash = true) {
+    activeTool = null;
+    toolStage.hidden = true;
+    lobbyNodes.forEach((node) => { node.hidden = false; });
+    if (nativeAdCard && nativeAdCard.previousElementSibling !== toolStage) toolStage.after(nativeAdCard);
+    if (updateHash && location.hash && TOOL_IDS.includes(location.hash.slice(1))) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openTool(name, updateHash = true) {
+    const panel = $(`panel-${name}`);
+    if (!panel) return;
+    activeTool = name;
+    lobbyNodes.forEach((node) => { node.hidden = true; });
+    document.querySelectorAll(".tool-panel").forEach((node) => { node.hidden = node !== panel; });
+    toolStage.hidden = false;
+    if (nativeAdCard && nativeAdCard.previousElementSibling !== panel) panel.after(nativeAdCard);
+    $("active-tool-title").textContent = panel.dataset.title || "ClipForge Tool";
+    if (updateHash && location.hash !== `#${name}`) {
+      history.replaceState(null, "", `#${name}`);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleHashRoute() {
+    const id = location.hash ? location.hash.slice(1) : "";
+    if (TOOL_IDS.includes(id)) openTool(id, false);
+  }
+  window.addEventListener("hashchange", handleHashRoute);
+  handleHashRoute();
+
+  document.querySelectorAll("[data-tool]").forEach((button) => {
+    button.addEventListener("click", () => openTool(button.dataset.tool));
+  });
+  $("back-home").addEventListener("click", () => resetToLobby(true));
+  document.querySelectorAll(".tool-nav a").forEach((link) => {
+    link.addEventListener("click", () => {
+      resetToLobby(false);
+    });
+  });
+
+  // Copy shareable Tool Link button
+  const copyLinkBtn = $("copy-tool-link");
+  if (copyLinkBtn) {
+    copyLinkBtn.addEventListener("click", async () => {
+      const shareUrl = activeTool ? `${location.origin}${location.pathname}#${activeTool}` : location.href;
+      const oldText = copyLinkBtn.innerHTML;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copyLinkBtn.textContent = "Link copied!";
+      } catch (_e) {
+        const temp = document.createElement("input");
+        temp.value = shareUrl;
+        document.body.append(temp);
+        temp.select();
+        try { document.execCommand("copy"); copyLinkBtn.textContent = "Link copied!"; } catch (_e2) { copyLinkBtn.textContent = "Copy failed"; }
+        temp.remove();
+      }
+      window.setTimeout(() => { copyLinkBtn.innerHTML = oldText; }, 1800);
+    });
+  }
+
+  // 2. Custom Range Cut
+  const trimVideo = $("trim-video");
+  loadVideo($("trim-file"), trimVideo, "trim-status", () => {
+    const hint = $("trim-hint");
+    if (hint) hint.hidden = true;
+    $("trim-export").disabled = false;
+    $("trim-start-range").max = trimVideo.duration;
+    $("trim-start").max = trimVideo.duration;
+    $("trim-end").max = trimVideo.duration;
+    $("trim-end-range").max = trimVideo.duration;
+    $("trim-end").value = Math.min(6, trimVideo.duration).toFixed(1);
+    $("trim-end-range").value = $("trim-end").value;
+  });
+  [["trim-start", "trim-start-range"], ["trim-end", "trim-end-range"]].forEach(([numberId, rangeId]) => {
+    $(numberId).addEventListener("input", () => {
+      $(rangeId).value = $(numberId).value;
+      const start = Number($("trim-start").value);
+      const end = Number($("trim-end").value);
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && trimVideo.src) {
+        trimVideo.currentTime = start;
+        status("trim-status", `Preview range ${start.toFixed(1)}–${end.toFixed(1)} seconds.`);
+      }
+    });
+    $(rangeId).addEventListener("input", () => {
+      $(numberId).value = $(rangeId).value;
+      $(numberId).dispatchEvent(new Event("input"));
+    });
+  });
+  trimVideo.addEventListener("timeupdate", () => {
+    const end = Number($("trim-end").value);
+    if (!trimVideo.paused && trimVideo.currentTime >= end) {
+      trimVideo.pause();
+      trimVideo.currentTime = Number($("trim-start").value);
+    }
+  });
+  $("trim-export").addEventListener("click", async () => {
+    const button = $("trim-export");
+    button.disabled = true;
+    try {
+      const start = Number($("trim-start").value);
+      const end = Number($("trim-end").value);
+      const blob = await recordRange(trimVideo, start, end, $("trim-mute").checked, false);
+      download(blob, safeName($("trim-file").files[0], `trim-${start}-${end}`, blob.type.includes("mp4") ? "mp4" : "webm"));
+      status("trim-status", `Exported ${blob.type.split(";")[0]} · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("trim-status", error.message || "Could not export this range.", true);
+    } finally {
+      button.disabled = !trimVideo.src;
+    }
+  });
+
+  // 3. Speed, Mute & Audio
+  const audioVideo = $("audio-video");
+  loadVideo($("audio-file"), audioVideo, "audio-status", () => {
+    $("audio-video-export").disabled = false;
+    $("audio-export").disabled = false;
+  });
+  $("audio-speed").addEventListener("change", () => { audioVideo.playbackRate = Number($("audio-speed").value); });
+  $("audio-mute").addEventListener("change", () => { audioVideo.muted = $("audio-mute").checked; });
+  $("audio-video-export").addEventListener("click", async () => {
+    const button = $("audio-video-export");
+    button.disabled = true;
+    try {
+      if (!audioVideo.src || !Number.isFinite(audioVideo.duration)) throw new Error("Choose a video first.");
+      const file = $("audio-file").files[0];
+      if (file.size > 250 * 1024 * 1024 || audioVideo.duration > 180) throw new Error("Speed export is limited to videos under 250 MB and 3 minutes for mobile memory safety.");
+      const rate = Number($("audio-speed").value);
+      const blob = await recordRange(audioVideo, 0, audioVideo.duration, $("audio-mute").checked, false, rate);
+      download(blob, safeName(file, `speed-${rate}x`, "webm"));
+      status("audio-status", `Video exported at ${rate}× speed · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("audio-status", error.message || "Could not export this video at the selected speed.", true);
+    } finally {
+      button.disabled = !audioVideo.src;
+    }
+  });
+  $("audio-export").addEventListener("click", async () => {
+    const button = $("audio-export");
+    button.disabled = true;
+    try {
+      if (!audioVideo.src || !Number.isFinite(audioVideo.duration)) throw new Error("Choose a video first.");
+      const file = $("audio-file").files[0];
+      if (file.size > 100 * 1024 * 1024 || audioVideo.duration > 180) throw new Error("Audio extraction is limited to videos under 100 MB and 3 minutes for mobile memory safety.");
+      const format = $("audio-format").value;
+      let blob;
+      if (format === "wav") {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) throw new Error("WAV conversion is not supported in this browser.");
+        const context = new AudioContextClass();
+        const decoded = await context.decodeAudioData(await file.arrayBuffer());
+        const channels = Math.min(decoded.numberOfChannels, 2);
+        const frames = decoded.length;
+        const buffer = new ArrayBuffer(44 + frames * channels * 2);
+        const view = new DataView(buffer);
+        const write = (offset, text) => { for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i)); };
+        write(0, "RIFF"); view.setUint32(4, buffer.byteLength - 8, true); write(8, "WAVEfmt "); view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); view.setUint16(22, channels, true); view.setUint32(24, decoded.sampleRate, true);
+        view.setUint32(28, decoded.sampleRate * channels * 2, true); view.setUint16(32, channels * 2, true); view.setUint16(34, 16, true); write(36, "data"); view.setUint32(40, frames * channels * 2, true);
+        const channelData = Array.from({ length: channels }, (_, index) => decoded.getChannelData(index));
+        let offset = 44;
+        for (let frame = 0; frame < frames; frame += 1) {
+          for (let channel = 0; channel < channels; channel += 1) {
+            const sample = Math.max(-1, Math.min(1, channelData[channel][frame]));
+            view.setInt16(offset, sample < 0 ? sample * 32768 : sample * 32767, true);
+            offset += 2;
+          }
+        }
+        blob = new Blob([buffer], { type: "audio/wav" });
+        await context.close();
+      } else {
+        blob = await recordRange(audioVideo, 0, audioVideo.duration, false, true);
+      }
+      download(blob, safeName(file, "audio", format === "wav" ? "wav" : "webm"));
+      status("audio-status", `Audio exported · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("audio-status", error.message || "Could not extract audio from this video.", true);
+    } finally {
+      button.disabled = !audioVideo.src;
+    }
+  });
+
+  // 4. Frame Grabber
+  const frameVideo = $("frame-video");
+  loadVideo($("frame-file"), frameVideo, "frame-status", () => {
+    $("frame-time").max = frameVideo.duration;
+    $("frame-save").disabled = false;
+    $("frame-zip").disabled = true;
+    frameBlobs = [];
+    $("frame-list").replaceChildren();
+    framePreviewUrls.forEach((url) => revokeUrl(url));
+    framePreviewUrls.length = 0;
+  });
+  $("frame-time").addEventListener("input", () => { if (frameVideo.src) frameVideo.currentTime = Number($("frame-time").value); });
+  frameVideo.addEventListener("timeupdate", () => { $("frame-time").value = frameVideo.currentTime; });
+  $("frame-save").addEventListener("click", async () => {
+    try {
+      if (!frameVideo.videoWidth) throw new Error("Choose a video first.");
+      const canvas = document.createElement("canvas");
+      canvas.width = frameVideo.videoWidth;
+      canvas.height = frameVideo.videoHeight;
+      canvas.getContext("2d").drawImage(frameVideo, 0, 0);
+      const type = $("frame-format").value;
+      const blob = await canvasBlob(canvas, type, 0.95);
+      const ext = type === "image/png" ? "png" : "jpg";
+      const filename = `frame-${String(frameBlobs.length + 1).padStart(3, "0")}.${ext}`;
+      frameBlobs.push({ blob, filename });
+      $("frame-zip").disabled = false;
+      download(blob, filename);
+      const image = document.createElement("img");
+      image.alt = `Captured frame ${frameBlobs.length}`;
+      const previewUrl = createObjectUrl(blob);
+      framePreviewUrls.push(previewUrl);
+      image.src = previewUrl;
+      $("frame-list").append(image);
+      status("frame-status", `Captured frame ${frameBlobs.length} · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("frame-status", error.message || "Could not capture this frame.", true);
+    }
+  });
+  $("frame-zip").addEventListener("click", async () => {
+    try {
+      if (!frameBlobs.length) throw new Error("Capture at least one frame first.");
+      status("frame-status", "Loading ZIP support…");
+      await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", () => typeof window.JSZip === "function");
+      const zip = new window.JSZip();
+      frameBlobs.forEach(({ blob, filename }) => zip.file(filename, blob));
+      download(await zip.generateAsync({ type: "blob", compression: "STORE" }), "clipforge-frames.zip");
+      status("frame-status", `Downloaded ${frameBlobs.length} frame${frameBlobs.length === 1 ? "" : "s"} in a ZIP.`);
+    } catch (error) {
+      status("frame-status", error.message || "Could not create the ZIP archive.", true);
+    }
+  });
+
+  // 5. Resize, Rotate & Compress
+  const resizeVideo = $("resize-video");
+  const resizeCanvas = document.createElement("canvas");
+  loadVideo($("resize-file"), resizeVideo, "resize-status", (file) => {
+    $("resize-export").disabled = false;
+    $("resize-meta").textContent = `${resizeVideo.videoWidth}×${resizeVideo.videoHeight} · ${resizeVideo.duration.toFixed(1)} sec · ${bytes(file.size)} · ${file.type || "video"}`;
+  });
+  $("resize-export").addEventListener("click", async () => {
+    const button = $("resize-export");
+    button.disabled = true;
+    let recorder;
+    let combined;
+    try {
+      if (!resizeVideo.videoWidth) throw new Error("Choose a video first.");
+      if (resizeVideo.duration > 180 || $("resize-file").files[0].size > 250 * 1024 * 1024) throw new Error("For device safety, resize export is limited to videos under 250 MB and 3 minutes.");
+      const limit = $("resize-size").value === "original" ? Infinity : Number($("resize-size").value);
+      const scale = Number.isFinite(limit) && resizeVideo.videoHeight > limit ? limit / resizeVideo.videoHeight : 1;
+      const baseWidth = Math.max(1, Math.round(resizeVideo.videoWidth * scale));
+      const baseHeight = Math.max(1, Math.round(resizeVideo.videoHeight * scale));
+      const angle = Number($("resize-rotation").value);
+      const rotated = angle % 180 !== 0;
+      resizeCanvas.width = rotated ? baseHeight : baseWidth;
+      resizeCanvas.height = rotated ? baseWidth : baseHeight;
+      const ctx = resizeCanvas.getContext("2d");
+      const canvasStream = resizeCanvas.captureStream(24);
+      const capture = resizeVideo.captureStream || resizeVideo.mozCaptureStream;
+      if (capture) capture.call(resizeVideo).getAudioTracks().forEach((track) => canvasStream.addTrack(track));
+      combined = canvasStream;
+      const chunks = [];
+      recorder = new MediaRecorder(combined, recorderType("video"));
+      recorder.ondataavailable = (event) => { if (event.data && event.data.size) chunks.push(event.data); };
+      const completed = new Promise((resolve, reject) => {
+        recorder.onerror = () => reject(new Error("The browser could not encode this video. Try another codec."));
+        recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || "video/webm" }));
+      });
+      await seek(resizeVideo, 0);
+      recorder.start();
+      await resizeVideo.play();
+      const draw = () => {
+        ctx.clearRect(0, 0, resizeCanvas.width, resizeCanvas.height);
+        ctx.save();
+        ctx.translate(resizeCanvas.width / 2, resizeCanvas.height / 2);
+        ctx.rotate(angle * Math.PI / 180);
+        ctx.scale($("resize-flip").checked ? -1 : 1, 1);
+        ctx.drawImage(resizeVideo, -baseWidth / 2, -baseHeight / 2, baseWidth, baseHeight);
+        ctx.restore();
+        status("resize-status", `Processing ${resizeVideo.currentTime.toFixed(1)} / ${resizeVideo.duration.toFixed(1)} sec…`);
+        if (!resizeVideo.ended && resizeVideo.currentTime < resizeVideo.duration) requestAnimationFrame(draw);
+        else if (recorder.state !== "inactive") recorder.stop();
+      };
+      requestAnimationFrame(draw);
+      const blob = await completed;
+      download(blob, safeName($("resize-file").files[0], "edited", "webm"));
+      status("resize-status", `Video exported · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("resize-status", error.message || "Could not transform this video.", true);
+    } finally {
+      resizeVideo.pause();
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      if (combined) combined.getTracks().forEach((track) => track.stop());
+      button.disabled = !resizeVideo.src;
+    }
+  });
+
+  // 6. Short Video to GIF
+  const gifVideo = $("gif-video");
+  loadVideo($("gif-file"), gifVideo, "gif-status", () => {
+    $("gif-export").disabled = false;
+  });
+  $("gif-export").addEventListener("click", async () => {
+    const button = $("gif-export");
+    button.disabled = true;
+    let workerUrl;
+    try {
+      if (!gifVideo.videoWidth) throw new Error("Choose a video first.");
+      const start = Number($("gif-start").value);
+      const duration = Number($("gif-length").value);
+      if (!Number.isFinite(start) || start < 0 || start + duration > gifVideo.duration) throw new Error("Choose a start time that leaves at least the selected 2–5 seconds in the video.");
+      if ($("gif-file").files[0].size > 100 * 1024 * 1024) throw new Error("GIF conversion is limited to source videos under 100 MB for mobile memory safety.");
+      status("gif-status", "Loading GIF encoder…");
+      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js", () => typeof window.GIF === "function");
+      const factor = Math.min(1, 320 / gifVideo.videoWidth);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(gifVideo.videoWidth * factor));
+      canvas.height = Math.max(1, Math.round(gifVideo.videoHeight * factor));
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const workerResponse = await fetch("https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js");
+      if (!workerResponse.ok) throw new Error("Could not load the GIF encoder worker.");
+      workerUrl = createObjectUrl(new Blob([await workerResponse.text()], { type: "application/javascript" }));
+      const gif = new window.GIF({ workers: 2, quality: 15, width: canvas.width, height: canvas.height, workerScript: workerUrl });
+      const frames = Math.round(duration * 8);
+      for (let index = 0; index < frames; index += 1) {
+        await seek(gifVideo, start + index / 8);
+        ctx.drawImage(gifVideo, 0, 0, canvas.width, canvas.height);
+        gif.addFrame(ctx, { copy: true, delay: 125 });
+        status("gif-status", `Preparing frame ${index + 1} of ${frames}…`);
+      }
+      const blob = await new Promise((resolve, reject) => {
+        gif.on("progress", (progress) => status("gif-status", `Encoding GIF ${Math.round(progress * 100)}%…`));
+        gif.on("finished", resolve);
+        try { gif.render(); } catch (error) { reject(error); }
+      });
+      download(blob, safeName($("gif-file").files[0], `${duration}-second`, "gif"));
+      status("gif-status", `GIF exported · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("gif-status", error.message || "Could not create a GIF from this video.", true);
+    } finally {
+      gifVideo.pause();
+      if (workerUrl) revokeUrl(workerUrl);
+      button.disabled = !gifVideo.src;
+    }
+  });
+
+  // 7. Photo Compressor (Exact KB target + Format + Before/After Slider + Batch ZIP)
+  $("compress-quality").value = loadPref("compress_quality", "80");
+  $("compress-quality-label").textContent = `${$("compress-quality").value}%`;
+  $("compress-format").value = loadPref("compress_format", "image/jpeg");
+  $("compress-quality").addEventListener("input", () => {
+    $("compress-quality-label").textContent = `${$("compress-quality").value}%`;
+    savePref("compress_quality", $("compress-quality").value);
+  });
+  $("compress-format").addEventListener("change", () => savePref("compress_format", $("compress-format").value));
+  document.querySelectorAll(".kb-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll(".kb-chip").forEach((c) => c.classList.remove("active"));
+      $("compress-target").value = chip.dataset.kb;
+      if (chip.dataset.kb) chip.classList.add("active");
+    });
+  });
+  $("compress-file").addEventListener("change", () => {
+    const files = $("compress-file").files;
+    setPickedLabel("compress-file", files);
+    $("compress-export").disabled = !files || !files.length;
+    $("compress-compare-box").hidden = true;
+    status("compress-status", files && files.length > 1 ? `${files.length} photos ready for batch compression (ZIP).` : (files && files.length ? "Photo ready. Click Compress & download." : ""));
+  });
+
+  async function compressOneFile(file, quality, mimeType, targetKb) {
+    const { image } = await loadImageFile(file);
+    const canvas = $("compress-canvas");
+    let w = image.naturalWidth;
+    let h = image.naturalHeight;
+    const drawToCanvas = (cw, ch) => {
+      canvas.width = Math.max(1, Math.round(cw));
+      canvas.height = Math.max(1, Math.round(ch));
+      const ctx = canvas.getContext("2d");
+      if (mimeType === "image/jpeg") {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    };
+
+    const targetBytes = targetKb > 0 ? targetKb * 1024 : 0;
+    const encodeType = targetBytes > 0 && mimeType === "image/png" ? "image/jpeg" : mimeType;
+    drawToCanvas(w, h);
+    let q = targetBytes > 0 ? 0.9 : quality;
+    let blob = await canvasBlob(canvas, encodeType, q);
+
+    if (targetBytes > 0) {
+      while (blob.size > targetBytes && q > 0.08) {
+        q = Math.max(0.05, Number((q - 0.07).toFixed(2)));
+        blob = await canvasBlob(canvas, encodeType, q);
+      }
+      let scale = 0.85;
+      while (blob.size > targetBytes && w * scale >= 320 && scale > 0.25) {
+        drawToCanvas(w * scale, h * scale);
+        blob = await canvasBlob(canvas, encodeType, Math.max(0.15, q));
+        scale -= 0.12;
+      }
+    }
+    const ext = encodeType.split("/")[1].replace("jpeg", "jpg");
+    return { blob, ext, usedQuality: Math.round(q * 100), originalUrl: createObjectUrl(file) };
+  }
+
+  $("compress-export").addEventListener("click", async () => {
+    const button = $("compress-export");
+    const files = Array.from($("compress-file").files || []);
+    if (!files.length) return;
+    button.disabled = true;
+    try {
+      const quality = Number($("compress-quality").value) / 100;
+      const mimeType = $("compress-format").value;
+      const targetKb = Number($("compress-target").value) || 0;
+      if (files.length === 1) {
+        const res = await compressOneFile(files[0], quality, mimeType, targetKb);
+        const afterUrl = createObjectUrl(res.blob);
+        $("compress-before-img").src = res.originalUrl;
+        $("compress-after-img").src = afterUrl;
+        $("compress-compare-box").hidden = false;
+        download(res.blob, safeName(files[0], targetKb ? `${targetKb}kb` : "compressed", res.ext));
+        const targetMsg = targetKb ? ` · target ${targetKb} KB ${res.blob.size <= targetKb * 1024 ? "met ✓" : "(closest possible)"}` : "";
+        status("compress-status", `${bytes(files[0].size)} → ${bytes(res.blob.size)} at ${res.usedQuality}% quality${targetMsg}.`);
+      } else {
+        status("compress-status", "Loading ZIP support…");
+        await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", () => typeof window.JSZip === "function");
+        const zip = new window.JSZip();
+        for (let i = 0; i < files.length; i += 1) {
+          status("compress-status", `Compressing ${i + 1} of ${files.length}…`);
+          const res = await compressOneFile(files[i], quality, mimeType, targetKb);
+          zip.file(safeName(files[i], targetKb ? `${targetKb}kb` : "compressed", res.ext), res.blob);
+          revokeUrl(res.originalUrl);
+        }
+        download(await zip.generateAsync({ type: "blob", compression: "STORE" }), "clipforge-compressed.zip");
+        status("compress-status", `Compressed ${files.length} photos into clipforge-compressed.zip.`);
+      }
+    } catch (error) {
+      status("compress-status", error.message || "Could not compress this image.", true);
+    } finally {
+      button.disabled = !files.length;
+    }
+  });
+
+  // 8. Photo Format Converter (Single + Batch ZIP)
+  $("convert-format").value = loadPref("convert_format", "image/jpeg");
+  $("convert-format").addEventListener("change", () => savePref("convert_format", $("convert-format").value));
+  $("convert-file").addEventListener("change", () => {
+    const files = $("convert-file").files;
+    setPickedLabel("convert-file", files);
+    $("convert-export").disabled = !files || !files.length;
+    status("convert-status", files && files.length > 1 ? `${files.length} photos ready for batch ZIP conversion.` : (files && files.length ? "Photo ready." : ""));
+  });
+  $("convert-export").addEventListener("click", async () => {
+    const button = $("convert-export");
+    const files = Array.from($("convert-file").files || []);
+    if (!files.length) return;
+    button.disabled = true;
+    try {
+      const type = $("convert-format").value;
+      const ext = type.split("/")[1].replace("jpeg", "jpg");
+      const convertOne = async (file) => {
+        const { image } = await loadImageFile(file);
+        const canvas = $("convert-canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        if (type === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(image, 0, 0);
+        const blob = await canvasBlob(canvas, type, 0.92);
+        return blob;
+      };
+      if (files.length === 1) {
+        const blob = await convertOne(files[0]);
+        download(blob, safeName(files[0], "converted", ext));
+        status("convert-status", `Converted to ${ext.toUpperCase()} · ${bytes(blob.size)}.`);
+      } else {
+        status("convert-status", "Loading ZIP support…");
+        await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", () => typeof window.JSZip === "function");
+        const zip = new window.JSZip();
+        for (let i = 0; i < files.length; i += 1) {
+          status("convert-status", `Converting ${i + 1} of ${files.length}…`);
+          const blob = await convertOne(files[i]);
+          zip.file(safeName(files[i], "converted", ext), blob);
+        }
+        download(await zip.generateAsync({ type: "blob", compression: "STORE" }), `clipforge-converted-${ext}.zip`);
+        status("convert-status", `Converted ${files.length} photos to ${ext.toUpperCase()} (ZIP).`);
+      }
+    } catch (error) {
+      status("convert-status", error.message || "Could not convert this image.", true);
+    } finally {
+      button.disabled = !files.length;
+    }
+  });
+
+  // 9. Social & DP Cropper (Zoom + Offset + Reels/Shorts Safe Zone Guide)
+  $("crop-preset").value = loadPref("crop_preset", "9:16");
+  function renderCropPreview() {
+    if (!cropSourceImage) return;
+    const [ratioW, ratioH] = $("crop-preset").value.split(":").map(Number);
+    const ratio = ratioW / ratioH;
+    const zoom = Number($("crop-zoom").value);
+    const ox = Number($("crop-ox").value) / 100;
+    const oy = Number($("crop-oy").value) / 100;
+    $("crop-zoom-label").textContent = `${zoom.toFixed(2)}×`;
+    $("crop-ox-label").textContent = `${Math.round(ox * 100)}%`;
+    $("crop-oy-label").textContent = `${Math.round(oy * 100)}%`;
+
+    const iw = cropSourceImage.naturalWidth;
+    const ih = cropSourceImage.naturalHeight;
+    let baseW = iw, baseH = ih;
+    if (iw / ih > ratio) baseW = ih * ratio;
+    else baseH = iw / ratio;
+    const sw = baseW / zoom;
+    const sh = baseH / zoom;
+    const maxShiftX = (iw - sw) / 2;
+    const maxShiftY = (ih - sh) / 2;
+    const sx = Math.max(0, Math.min(iw - sw, (iw - sw) / 2 + maxShiftX * ox * 2));
+    const sy = Math.max(0, Math.min(ih - sh, (ih - sh) / 2 + maxShiftY * oy * 2));
+
+    const max = 1400;
+    const scale = Math.min(1, max / Math.max(sw, sh));
+    const canvas = $("crop-canvas");
+    canvas.width = Math.max(1, Math.round(sw * scale));
+    canvas.height = Math.max(1, Math.round(sh * scale));
+    canvas.getContext("2d").drawImage(cropSourceImage, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    $("crop-preview-wrap").hidden = false;
+    $("crop-safe-svg").hidden = !$("crop-safe-zone").checked;
+  }
+  $("crop-file").addEventListener("change", async () => {
+    setPickedLabel("crop-file", $("crop-file").files);
+    try {
+      const { image } = await loadImage($("crop-file"));
+      cropSourceImage = image;
+      $("crop-export").disabled = false;
+      renderCropPreview();
+      status("crop-status", "Adjust zoom or position, then click Crop & download.");
+    } catch (error) {
+      status("crop-status", error.message || "Could not open this photo.", true);
+    }
+  });
+  ["crop-preset", "crop-zoom", "crop-ox", "crop-oy", "crop-safe-zone"].forEach((id) => {
+    $(id).addEventListener("input", () => {
+      if (id === "crop-preset") savePref("crop_preset", $(id).value);
+      renderCropPreview();
+    });
+    $(id).addEventListener("change", renderCropPreview);
+  });
+  $("crop-export").addEventListener("click", async () => {
+    try {
+      if (!cropSourceImage) throw new Error("Choose a photo first.");
+      renderCropPreview();
+      const [rw, rh] = $("crop-preset").value.split(":").map(Number);
+      const blob = await canvasBlob($("crop-canvas"), "image/jpeg", 0.94);
+      download(blob, safeName($("crop-file").files[0], `crop-${rw}x${rh}`, "jpg"));
+      status("crop-status", `Cropped to ${rw}:${rh} · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("crop-status", error.message || "Could not crop this image.", true);
+    }
+  });
+
+  // 10. Thumbnail & Watermark Editor
+  $("editor-color").value = loadPref("editor_color", "#ffffff");
+  $("editor-color-hex").textContent = $("editor-color").value;
+  $("editor-outline").value = loadPref("editor_outline", "2");
+  $("editor-pill").checked = loadPref("editor_pill", "true") === "true";
+
+  $("editor-color").addEventListener("input", () => {
+    $("editor-color-hex").textContent = $("editor-color").value;
+    savePref("editor_color", $("editor-color").value);
+  });
+  $("editor-size").addEventListener("input", () => { $("editor-size-label").textContent = `${$("editor-size").value}%`; });
+  $("editor-opacity").addEventListener("input", () => { $("editor-opacity-label").textContent = `${$("editor-opacity").value}%`; });
+  $("editor-outline").addEventListener("change", () => savePref("editor_outline", $("editor-outline").value));
+  $("editor-pill").addEventListener("change", () => savePref("editor_pill", $("editor-pill").checked));
+  $("editor-safe-zone").addEventListener("change", () => { $("editor-safe-svg").hidden = !$("editor-safe-zone").checked; });
+
+  $("editor-file").addEventListener("change", async () => {
+    setPickedLabel("editor-file", $("editor-file").files);
+    try {
+      const { image } = await loadImage($("editor-file"));
+      editorSourceImage = image;
+      $("editor-preview").disabled = false;
+      $("editor-export").disabled = false;
+      await drawEditor();
+      status("editor-status", "Ready! Edit text, size, color or position and preview anytime.");
+    } catch (error) {
+      status("editor-status", error.message || "Could not load this image.", true);
+    }
+  });
+
+  async function drawEditor() {
+    if (!editorSourceImage) throw new Error("Choose a photo or captured frame first.");
+    const canvas = $("editor-canvas");
+    const scale = Math.min(1, 1800 / Math.max(editorSourceImage.naturalWidth, editorSourceImage.naturalHeight));
+    canvas.width = Math.round(editorSourceImage.naturalWidth * scale);
+    canvas.height = Math.round(editorSourceImage.naturalHeight * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(editorSourceImage, 0, 0, canvas.width, canvas.height);
+    const text = $("editor-text").value.trim();
+    const logoFile = $("editor-logo").files[0];
+    const opacity = Number($("editor-opacity").value) / 100;
+    if (text) {
+      const sizePct = Number($("editor-size").value) / 100;
+      const fontSize = Math.max(18, Math.round(canvas.width * sizePct));
+      const pos = $("editor-position").value;
+      const x = canvas.width * 0.06;
+      const y = pos === "top" ? canvas.height * 0.14 : (pos === "center" ? canvas.height * 0.5 : canvas.height * 0.86);
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.font = `700 ${fontSize}px sans-serif`;
+      ctx.textBaseline = "middle";
+      const width = Math.min(ctx.measureText(text).width, canvas.width - x * 2);
+      if ($("editor-pill").checked) {
+        ctx.fillStyle = "rgba(10, 10, 18, .74)";
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x - 12, y - fontSize * 0.75, width + 24, fontSize * 1.5, 10);
+        else ctx.rect(x - 12, y - fontSize * 0.75, width + 24, fontSize * 1.5);
+        ctx.fill();
+      }
+      const outline = Number($("editor-outline").value);
+      if (outline) {
+        ctx.lineWidth = outline * Math.max(1, scale * 1.2);
+        ctx.strokeStyle = "rgba(0, 0, 0, .9)";
+        ctx.strokeText(text, x, y, canvas.width - 2 * x);
+      }
+      ctx.fillStyle = $("editor-color").value;
+      ctx.fillText(text, x, y, canvas.width - 2 * x);
+      ctx.restore();
+    }
+    if (logoFile) {
+      const { image: logo } = await loadImageFile(logoFile);
+      const limit = Math.min(canvas.width * 0.18, canvas.height * 0.18);
+      const logoScale = Math.min(limit / logo.naturalWidth, limit / logo.naturalHeight, 1);
+      const width = logo.naturalWidth * logoScale;
+      const height = logo.naturalHeight * logoScale;
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.drawImage(logo, canvas.width - width - canvas.width * 0.05, canvas.height - height - canvas.height * 0.05, width, height);
+      ctx.restore();
+    }
+    $("editor-preview-wrap").hidden = false;
+    $("editor-safe-svg").hidden = !$("editor-safe-zone").checked;
+    return canvas;
+  }
+  $("editor-preview").addEventListener("click", async () => {
+    try { await drawEditor(); status("editor-status", "Preview updated."); }
+    catch (error) { status("editor-status", error.message || "Could not preview this image.", true); }
+  });
+  $("editor-use-frame").addEventListener("click", () => {
+    if (!frameBlobs.length) { status("editor-status", "Capture a video frame first, then use it here.", true); return; }
+    const latest = frameBlobs[frameBlobs.length - 1];
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([latest.blob], latest.filename, { type: latest.blob.type }));
+    $("editor-file").files = transfer.files;
+    $("editor-file").dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  $("editor-export").addEventListener("click", async () => {
+    try {
+      const canvas = await drawEditor();
+      const blob = await canvasBlob(canvas, "image/png");
+      download(blob, safeName($("editor-file").files[0], "text-edit", "png"));
+      status("editor-status", `Image downloaded · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("editor-status", error.message || "Could not export this image.", true);
+    }
+  });
+
+  // 11. Image to PDF (Page Size, Orientation, Margins, Reorder)
+  $("pdf-size").value = loadPref("pdf_size", "a4");
+  $("pdf-orientation").value = loadPref("pdf_orientation", "portrait");
+  $("pdf-margin").value = loadPref("pdf_margin", "18");
+  ["pdf-size", "pdf-orientation", "pdf-margin"].forEach((id) => {
+    $(id).addEventListener("change", () => savePref(id.replace("-", "_"), $(id).value));
+  });
+
+  function renderPdfList() {
+    const list = $("pdf-list");
+    list.replaceChildren();
+    $("pdf-export").disabled = pdfItems.length === 0;
+    pdfItems.forEach((item, index) => {
+      const row = document.createElement("div");
+      row.className = "pdf-item";
+      const img = document.createElement("img");
+      img.src = item.url;
+      img.alt = item.file.name;
+      const name = document.createElement("span");
+      name.className = "pdf-item-name";
+      name.textContent = `${index + 1}. ${item.file.name}`;
+      const btns = document.createElement("div");
+      btns.className = "pdf-item-btns";
+      const up = document.createElement("button");
+      up.type = "button"; up.textContent = "↑"; up.title = "Move up"; up.disabled = index === 0;
+      up.addEventListener("click", () => {
+        const tmp = pdfItems[index - 1];
+        pdfItems[index - 1] = pdfItems[index];
+        pdfItems[index] = tmp;
+        renderPdfList();
+      });
+      const down = document.createElement("button");
+      down.type = "button"; down.textContent = "↓"; down.title = "Move down"; down.disabled = index === pdfItems.length - 1;
+      down.addEventListener("click", () => {
+        const tmp = pdfItems[index + 1];
+        pdfItems[index + 1] = pdfItems[index];
+        pdfItems[index] = tmp;
+        renderPdfList();
+      });
+      const remove = document.createElement("button");
+      remove.type = "button"; remove.textContent = "✕"; remove.title = "Remove";
+      remove.addEventListener("click", () => {
+        revokeUrl(item.url);
+        pdfItems.splice(index, 1);
+        renderPdfList();
+      });
+      btns.append(up, down, remove);
+      row.append(img, name, btns);
+      list.append(row);
+    });
+  }
+  $("pdf-files").addEventListener("change", () => {
+    const files = Array.from($("pdf-files").files || []);
+    setPickedLabel("pdf-files", files);
+    pdfItems.forEach((it) => revokeUrl(it.url));
+    pdfItems = files.filter((f) => f.type.startsWith("image/") && f.size <= MAX_IMAGE_BYTES).map((file) => ({
+      id: pdfIdCounter++,
+      file,
+      url: createObjectUrl(file)
+    }));
+    renderPdfList();
+    status("pdf-status", pdfItems.length ? `${pdfItems.length} image(s) ready. Reorder if needed, then click Create PDF.` : "");
+  });
+  $("pdf-export").addEventListener("click", async () => {
+    const button = $("pdf-export");
+    button.disabled = true;
+    try {
+      if (!pdfItems.length) throw new Error("Select at least one image first.");
+      status("pdf-status", "Loading PDF library…");
+      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", () => Boolean(window.jspdf && window.jspdf.jsPDF));
+      const { jsPDF } = window.jspdf;
+      const sizeOpt = $("pdf-size").value;
+      const orientOpt = $("pdf-orientation").value;
+      const margin = Number($("pdf-margin").value) || 0;
+      let pdf;
+      for (let i = 0; i < pdfItems.length; i += 1) {
+        const { image } = await loadImageFile(pdfItems[i].file);
+        const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(image.naturalWidth * scale);
+        canvas.height = Math.round(image.naturalHeight * scale);
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        const data = await canvasBlob(canvas, "image/jpeg", 0.92);
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Could not read one of the selected images."));
+          reader.readAsDataURL(data);
+        });
+        if (sizeOpt === "fit") {
+          const w = 595.28;
+          const h = w * canvas.height / canvas.width;
+          if (!pdf) pdf = new jsPDF({ orientation: w > h ? "landscape" : "portrait", unit: "pt", format: [w, h], compress: true });
+          else pdf.addPage([w, h], w > h ? "landscape" : "portrait");
+          pdf.addImage(dataUrl, "JPEG", margin, margin, Math.max(10, w - margin * 2), Math.max(10, h - margin * 2), undefined, "FAST");
+        } else {
+          if (!pdf) pdf = new jsPDF({ orientation: orientOpt, unit: "pt", format: sizeOpt, compress: true });
+          else pdf.addPage(sizeOpt, orientOpt);
+          const pw = pdf.internal.pageSize.getWidth();
+          const ph = pdf.internal.pageSize.getHeight();
+          const availW = Math.max(10, pw - margin * 2);
+          const availH = Math.max(10, ph - margin * 2);
+          const fit = Math.min(availW / canvas.width, availH / canvas.height);
+          const iw = canvas.width * fit;
+          const ih = canvas.height * fit;
+          pdf.addImage(dataUrl, "JPEG", (pw - iw) / 2, (ph - ih) / 2, iw, ih, undefined, "FAST");
+        }
+        status("pdf-status", `Adding image ${i + 1} of ${pdfItems.length}…`);
+      }
+      const blob = pdf.output("blob");
+      download(blob, "clipforge-images.pdf");
+      status("pdf-status", `PDF created with ${pdfItems.length} image(s) · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("pdf-status", error.message || "Could not create the PDF.", true);
+    } finally {
+      button.disabled = pdfItems.length === 0;
+    }
+  });
+
+  // 12. Passport / ID Photo Sheet Maker
+  $("passport-sheet").value = loadPref("passport_sheet", "4x6");
+  $("passport-copies").value = loadPref("passport_copies", "8");
+  function renderPassportSheet() {
+    if (!passportSourceImage) return;
+    const sheet = $("passport-sheet").value;
+    const copies = Number($("passport-copies").value);
+    const drawBorder = $("passport-border").checked;
+    const canvas = $("passport-canvas");
+    // 300 DPI sheet sizes
+    const sheetW = sheet === "a4" ? 2480 : 1800;
+    const sheetH = sheet === "a4" ? 3508 : 1200;
+    canvas.width = sheetW;
+    canvas.height = sheetH;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, sheetW, sheetH);
+
+    // Grid layout
+    let cols = 4, rows = 2;
+    if (sheet === "a4") {
+      if (copies === 6) { cols = 3; rows = 2; }
+      else if (copies === 8) { cols = 4; rows = 2; }
+      else { cols = 4; rows = 3; }
+    } else {
+      if (copies === 6) { cols = 3; rows = 2; }
+      else if (copies === 8) { cols = 4; rows = 2; }
+      else { cols = 4; rows = 3; }
+    }
+
+    const gap = Math.round(sheetW * 0.02);
+    const padX = Math.round(sheetW * 0.04);
+    const padY = Math.round(sheetH * 0.05);
+    const maxCellW = (sheetW - padX * 2 - gap * (cols - 1)) / cols;
+    const maxCellH = (sheetH - padY * 2 - gap * (rows - 1)) / rows;
+    // Standard 35:45 passport aspect ratio
+    const ratio = 35 / 45;
+    let cellW = maxCellW;
+    let cellH = cellW / ratio;
+    if (cellH > maxCellH) { cellH = maxCellH; cellW = cellH * ratio; }
+    const totalW = cols * cellW + (cols - 1) * gap;
+    const totalH = rows * cellH + (rows - 1) * gap;
+    const startX = (sheetW - totalW) / 2;
+    const startY = (sheetH - totalH) / 2;
+
+    // Cover-crop source portrait to 35:45
+    const iw = passportSourceImage.naturalWidth;
+    const ih = passportSourceImage.naturalHeight;
+    let sx = 0, sy = 0, sw = iw, sh = ih;
+    if (iw / ih > ratio) { sw = ih * ratio; sx = (iw - sw) / 2; }
+    else { sh = iw / ratio; sy = (ih - sh) * 0.25; }
+
+    let drawn = 0;
+    for (let r = 0; r < rows && drawn < copies; r += 1) {
+      for (let c = 0; c < cols && drawn < copies; c += 1) {
+        const x = startX + c * (cellW + gap);
+        const y = startY + r * (cellH + gap);
+        ctx.drawImage(passportSourceImage, sx, sy, sw, sh, x, y, cellW, cellH);
+        if (drawBorder) {
+          ctx.strokeStyle = "#888888";
+          ctx.lineWidth = Math.max(2, Math.round(sheetW * 0.0018));
+          ctx.strokeRect(x, y, cellW, cellH);
+        }
+        drawn += 1;
+      }
+    }
+    canvas.hidden = false;
+  }
+  $("passport-file").addEventListener("change", async () => {
+    setPickedLabel("passport-file", $("passport-file").files);
+    try {
+      const { image } = await loadImage($("passport-file"));
+      passportSourceImage = image;
+      $("passport-export-png").disabled = false;
+      $("passport-export-pdf").disabled = false;
+      renderPassportSheet();
+      status("passport-status", "Passport sheet preview ready. Export PNG or PDF.");
+    } catch (error) {
+      status("passport-status", error.message || "Could not load this photo.", true);
+    }
+  });
+  ["passport-sheet", "passport-copies", "passport-border"].forEach((id) => {
+    $(id).addEventListener("change", () => {
+      if (id === "passport-sheet") savePref("passport_sheet", $(id).value);
+      if (id === "passport-copies") savePref("passport_copies", $(id).value);
+      renderPassportSheet();
+    });
+  });
+  $("passport-export-png").addEventListener("click", async () => {
+    try {
+      if (!passportSourceImage) throw new Error("Choose a portrait photo first.");
+      renderPassportSheet();
+      const blob = await canvasBlob($("passport-canvas"), "image/png");
+      download(blob, `passport-sheet-${$("passport-sheet").value}-${$("passport-copies").value}copies.png`);
+      status("passport-status", `PNG sheet exported · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("passport-status", error.message || "Could not export PNG sheet.", true);
+    }
+  });
+  $("passport-export-pdf").addEventListener("click", async () => {
+    const button = $("passport-export-pdf");
+    button.disabled = true;
+    try {
+      if (!passportSourceImage) throw new Error("Choose a portrait photo first.");
+      renderPassportSheet();
+      status("passport-status", "Loading PDF library…");
+      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", () => Boolean(window.jspdf && window.jspdf.jsPDF));
+      const { jsPDF } = window.jspdf;
+      const sheet = $("passport-sheet").value;
+      const canvas = $("passport-canvas");
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
+      const pdf = sheet === "a4"
+        ? new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+        : new jsPDF({ orientation: "landscape", unit: "in", format: [6, 4] });
+      const pw = pdf.internal.pageSize.getWidth();
+      const ph = pdf.internal.pageSize.getHeight();
+      pdf.addImage(dataUrl, "JPEG", 0, 0, pw, ph);
+      download(pdf.output("blob"), `passport-sheet-${sheet}-${$("passport-copies").value}copies.pdf`);
+      status("passport-status", "PDF passport sheet exported!");
+    } catch (error) {
+      status("passport-status", error.message || "Could not export PDF sheet.", true);
+    } finally {
+      button.disabled = !passportSourceImage;
+    }
+  });
+
+  // 13. AI Background Remover & Changer (Strict conditional hiding + Live Compare Slider)
+  function updateBgFields() {
+    const mode = $("bg-mode").value;
+    const solidField = $("bg-solid-field");
+    const imageField = $("bg-image-field");
+    const showSolid = mode === "solid";
+    const showImage = mode === "image";
+    solidField.hidden = !showSolid;
+    solidField.style.display = showSolid ? "grid" : "none";
+    solidField.classList.toggle("visible", showSolid);
+    imageField.hidden = !showImage;
+    imageField.style.display = showImage ? "grid" : "none";
+    imageField.classList.toggle("visible", showImage);
+  }
+  updateBgFields();
+
+  $("bg-color").addEventListener("input", () => {
+    $("bg-color-hex").textContent = $("bg-color").value;
+    renderBackground();
+  });
+  $("bg-mode").addEventListener("change", () => {
+    updateBgFields();
+    renderBackground();
+  });
+
+  $("bg-file").addEventListener("change", async () => {
+    setPickedLabel("bg-file", $("bg-file").files);
+    try {
+      const { image } = await loadImage($("bg-file"));
+      bgSourceImage = image;
+      if (bgForeground && bgForeground.src.startsWith("blob:")) revokeUrl(bgForeground.src);
+      bgForeground = null;
+      $("bg-remove").disabled = false;
+      $("bg-export").disabled = true;
+      $("bg-compare-box").hidden = true;
+      const canvas = $("bg-canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      canvas.getContext("2d").drawImage(image, 0, 0);
+      canvas.hidden = false;
+      status("bg-status", "Photo ready. Click Remove background to process locally.");
+    } catch (error) {
+      status("bg-status", error.message || "Could not open this photo.", true);
+    }
+  });
+
+  $("bg-image").addEventListener("change", async () => {
+    try {
+      const { image } = await loadImage($("bg-image"));
+      bgReplacementImage = image;
+      renderBackground();
+      status("bg-status", "Custom background ready.");
+    } catch (error) {
+      status("bg-status", error.message || "Could not open the background photo.", true);
+    }
+  });
+
+  $("bg-remove").addEventListener("click", async () => {
+    const button = $("bg-remove");
+    const progress = $("bg-progress");
+    button.disabled = true;
+    progress.hidden = false;
+    progress.value = 0;
+    try {
+      const file = $("bg-file").files[0];
+      if (!bgSourceImage || !file) throw new Error("Choose a photo first.");
+      status("bg-status", "Loading the AI engine and model. The first download may take a little while…");
+      const moduleUrl = "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.4.5/+esm";
+      const module = await import(moduleUrl);
+      if (typeof module.removeBackground !== "function") throw new Error("The AI background-removal engine is not available in this browser.");
+      const foreground = await module.removeBackground(file, {
+        progress: (_key, current, total) => {
+          if (Number.isFinite(current) && Number.isFinite(total) && total > 0) progress.value = Math.max(0, Math.min(1, current / total));
+          status("bg-status", "Removing the background locally…");
+        }
+      });
+      bgForeground = new Image();
+      bgForeground.src = createObjectUrl(foreground);
+      await bgForeground.decode();
+      $("bg-export").disabled = false;
+      renderBackground();
+      // Update live Before/After compare slider
+      $("bg-before-img").src = createObjectUrl(file);
+      $("bg-after-img").src = $("bg-canvas").toDataURL("image/png");
+      $("bg-compare-box").hidden = false;
+      $("bg-canvas").hidden = true;
+      status("bg-status", "Background removed! Drag the slider to compare, pick a background, or export PNG.");
+    } catch (error) {
+      status("bg-status", `Could not run AI background removal. Check your connection and retry. ${error.message || ""}`.trim(), true);
+    } finally {
+      button.disabled = !bgSourceImage;
+      progress.hidden = true;
+    }
+  });
+
+  function renderBackground() {
+    if (!bgForeground) return;
+    const canvas = $("bg-canvas");
+    canvas.width = bgForeground.naturalWidth;
+    canvas.height = bgForeground.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    const mode = $("bg-mode").value;
+    if (mode === "solid") {
+      ctx.fillStyle = $("bg-color").value;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (mode === "gradient") {
+      const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      gradient.addColorStop(0, "#8b5cf6");
+      gradient.addColorStop(1, "#11111b");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (mode === "image") {
+      if (!bgReplacementImage) {
+        status("bg-status", "Choose a custom background image first.", true);
+        return;
+      }
+      const scale = Math.max(canvas.width / bgReplacementImage.naturalWidth, canvas.height / bgReplacementImage.naturalHeight);
+      const width = bgReplacementImage.naturalWidth * scale;
+      const height = bgReplacementImage.naturalHeight * scale;
+      ctx.drawImage(bgReplacementImage, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    }
+    ctx.drawImage(bgForeground, 0, 0, canvas.width, canvas.height);
+    if (!$("bg-compare-box").hidden) {
+      $("bg-after-img").src = canvas.toDataURL("image/png");
+    } else {
+      canvas.hidden = false;
+    }
+  }
+
+  $("bg-export").addEventListener("click", async () => {
+    try {
+      if (!bgForeground) throw new Error("Remove a background first.");
+      renderBackground();
+      const blob = await canvasBlob($("bg-canvas"), "image/png");
+      download(blob, safeName($("bg-file").files[0], "background-edited", "png"));
+      status("bg-status", `PNG exported · ${bytes(blob.size)}.`);
+    } catch (error) {
+      status("bg-status", error.message || "Could not export this image.", true);
+    }
+  });
+
+  // Bottom banner ad strictly hidden until loaded iframe appears
+  const banner = document.querySelector(".bottom-ad");
+  const bannerSlot = document.querySelector(".banner-slot");
+  const updateBanner = () => {
+    if (!banner || !bannerSlot) return;
+    const frame = bannerSlot.querySelector("iframe");
+    if (frame && frame.src && frame.src !== "about:blank" && frame.width > 0 && frame.height > 0) {
+      banner.classList.add("has-ad");
+    }
+  };
+  if (bannerSlot) {
+    new MutationObserver(updateBanner).observe(bannerSlot, { childList: true, subtree: true });
+    updateBanner();
+    window.setTimeout(updateBanner, 8000);
+  }
+
+  window.addEventListener("beforeunload", () => {
+    activeUrls.forEach((url) => URL.revokeObjectURL(url));
+  });
+})();

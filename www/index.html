@@ -1,0 +1,1767 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11111b">
+  <meta name="description" content="ClipForge is a private, all-in-one Video, Photo, PDF and AI Toolkit. Split, trim, compress, convert, make passport sheets and edit right in your browser.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://clipforge-tool.netlify.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ClipForge">
+  <meta property="og:title" content="ClipForge — Private Media &amp; AI Toolkit">
+  <meta property="og:description" content="A private, all-in-one Video, Photo, PDF and AI Toolkit. Create in your browser; your files stay on your device.">
+  <meta property="og:url" content="https://clipforge-tool.netlify.app/">
+  <meta property="og:image" content="https://clipforge-tool.netlify.app/icon-512.png">
+  <meta property="og:image:alt" content="ClipForge Video, Photo, PDF and AI Toolkit app icon">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="ClipForge — Private Media &amp; AI Toolkit">
+  <meta name="twitter:description" content="A private Video, Photo, PDF and AI Toolkit that works in your browser.">
+  <meta name="twitter:image" content="https://clipforge-tool.netlify.app/icon-512.png">
+  <title>ClipForge — Video, Photo, PDF &amp; AI Toolkit</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "name": "ClipForge",
+          "url": "https://clipforge-tool.netlify.app/",
+          "description": "A private Video, Photo, PDF and AI Toolkit for local browser-based media editing.",
+          "applicationCategory": "MultimediaApplication",
+          "operatingSystem": "Any",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Are my videos uploaded?",
+              "acceptedAnswer": { "@type": "Answer", "text": "No. ClipForge processes selected videos locally in your browser; the video files are not uploaded to ClipForge servers." }
+            },
+            {
+              "@type": "Question",
+              "name": "Which video formats can I use?",
+              "acceptedAnswer": { "@type": "Answer", "text": "MP4, WebM, and MOV files are accepted. Actual playback and recording support depends on your browser's codecs." }
+            },
+            {
+              "@type": "Question",
+              "name": "Can I download all clips together?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Yes. Choose Download All (ZIP) after splitting; the ZIP is assembled locally in your browser." }
+            }
+          ]
+        }
+      ]
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #11111b;
+      --surface: #191925;
+      --surface-raised: #20202e;
+      --line: #30303e;
+      --muted: #9c9caf;
+      --text: #f5f4fb;
+      --accent: #bd9cff;
+      --accent-strong: #a577ff;
+      --mint: #90e7c2;
+      --danger: #ff8e9e;
+      font-family: "DM Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-width: 0;
+      min-height: 100vh;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+      background:
+        radial-gradient(ellipse at 82% 0%, rgba(139, 93, 220, .16), transparent 34rem),
+        radial-gradient(ellipse at 5% 40%, rgba(53, 138, 120, .08), transparent 30rem),
+        var(--bg);
+    }
+
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    a { color: var(--accent); }
+
+    .shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+
+    /* Single-row desktop header with nav pills */
+    .topbar {
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 0;
+    }
+    .brand { display: inline-flex; gap: 11px; align-items: center; color: var(--text); text-decoration: none; flex: 0 0 auto; }
+    .brand-mark {
+      display: grid;
+      width: 35px;
+      height: 35px;
+      place-items: center;
+      border-radius: 11px;
+      background: linear-gradient(145deg, #d0b4ff, #9665f3);
+      color: #201238;
+      box-shadow: 0 6px 24px rgba(165, 119, 255, .24);
+    }
+    .brand-name { font: 700 18px "Space Grotesk", sans-serif; letter-spacing: -.5px; }
+    .brand-name span { color: var(--accent); }
+    .tool-nav { display: flex; gap: 7px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+    .tool-nav::-webkit-scrollbar { display: none; }
+    .tool-nav a {
+      flex: 0 0 auto;
+      padding: 7px 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #d3baff;
+      background: rgba(25, 25, 37, .82);
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: border-color .15s, background .15s;
+    }
+    .tool-nav a:hover, .tool-nav a:focus-visible { border-color: var(--accent); background: rgba(165, 119, 255, .12); }
+    .top-note { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
+    .privacy-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px rgba(144, 231, 194, .7); }
+
+    .hero { padding: 38px 0 28px; text-align: center; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border: 1px solid rgba(189, 156, 255, .24);
+      border-radius: 99px;
+      color: #d3baff;
+      background: rgba(165, 119, 255, .08);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+    }
+    h1 { margin: 18px 0 11px; font: 700 clamp(38px, 6vw, 62px)/1.04 "Space Grotesk", sans-serif; letter-spacing: -2.7px; }
+    h1 .highlight { color: var(--accent); }
+    .hero-copy { max-width: 560px; margin: 0 auto; color: var(--muted); font-size: 16px; line-height: 1.65; }
+
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+    .card { border: 1px solid var(--line); border-radius: 18px; background: rgba(25, 25, 37, .9); box-shadow: 0 16px 50px rgba(0, 0, 0, .13); }
+    .main-card { padding: 22px; }
+    .section-heading { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 16px; }
+    h2 { margin: 0; font: 600 18px "Space Grotesk", sans-serif; letter-spacing: -.3px; }
+    .step-label { color: var(--muted); font-size: 12px; }
+
+    /* Unified Drag-and-Drop Upload Zones */
+    .drop-zone, .upload-drop {
+      position: relative;
+      display: flex;
+      min-height: 150px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      border: 1px dashed #555267;
+      border-radius: 14px;
+      background: linear-gradient(140deg, rgba(165, 119, 255, .065), rgba(144, 231, 194, .025));
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s, transform .2s;
+    }
+    .drop-zone { min-height: 196px; padding: 24px; }
+    .drop-zone:hover, .drop-zone.is-dragging,
+    .upload-drop:hover, .upload-drop.is-dragging {
+      border-color: var(--accent);
+      background: rgba(165, 119, 255, .1);
+    }
+    .drop-zone.is-dragging, .upload-drop.is-dragging { transform: scale(1.005); }
+    .upload-icon {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      margin-bottom: 10px;
+      border-radius: 13px;
+      color: var(--accent);
+      background: rgba(189, 156, 255, .12);
+    }
+    .drop-title { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text); }
+    .drop-copy { margin: 0; color: var(--muted); font-size: 12px; }
+    .upload-helper { max-width: 430px; margin: 6px 0 0; color: #858496; font-size: 10px; line-height: 1.5; }
+    .upload-picked { margin: 8px 0 0; color: var(--mint); font-size: 12px; font-weight: 600; word-break: break-word; }
+    .file-types { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .file-type { padding: 3px 8px; border: 1px solid #393847; border-radius: 6px; color: #b6b5c5; font-size: 10px; font-weight: 700; letter-spacing: .5px; }
+    .drop-zone input[type="file"], .upload-drop input[type="file"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .video-preview { display: none; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #09090d; }
+    .video-preview.visible { display: block; }
+    .video-preview video { display: block; width: 100%; max-height: 410px; aspect-ratio: 16 / 9; background: #08080b; object-fit: contain; }
+    .video-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 13px; }
+    .file-name { overflow: hidden; color: #e7e5ef; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .duration { flex: 0 0 auto; color: var(--mint); font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .change-file { padding: 5px 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 11px; }
+    .change-file:hover { color: var(--text); }
+    .empty-media-hint { margin: 10px 0 0; color: #858496; font-size: 11px; text-align: center; }
+
+    .split-options { margin-top: 21px; }
+    .option-title { margin-bottom: 10px; color: #d2d0df; font-size: 12px; font-weight: 600; }
+    .presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .preset {
+      min-height: 54px;
+      padding: 8px 6px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      transition: .18s ease;
+    }
+    .preset strong { display: block; color: #e9e7f2; font-size: 13px; font-weight: 700; }
+    .preset span { display: block; margin-top: 3px; font-size: 10px; }
+    .preset:hover { border-color: #716188; }
+    .preset.active { border-color: var(--accent-strong); background: rgba(165, 119, 255, .12); box-shadow: inset 0 0 0 1px rgba(165, 119, 255, .16); }
+    .preset.active strong { color: #d8c3ff; }
+    .custom-row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+    .custom-input-wrap {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      height: 42px;
+      padding-right: 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #14141e;
+    }
+    .custom-input-wrap:focus-within { border-color: #9a7bc6; }
+    .custom-input-wrap input {
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+      padding: 0 0 0 12px;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+    }
+    .custom-input-wrap span { flex: 0 0 auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .custom-apply { height: 42px; padding: 0 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); color: #dad8e5; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .custom-apply:hover { border-color: #716188; }
+
+    .primary-button, .cancel-button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 700; transition: .18s ease; }
+    .primary-button { width: 100%; margin-top: 19px; border: 0; background: linear-gradient(105deg, #c3a2ff, #a279f7); color: #1d1033; box-shadow: 0 8px 26px rgba(165, 119, 255, .19); }
+    .primary-button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 11px 30px rgba(165, 119, 255, .27); }
+    .primary-button:disabled { background: #2c2a3a; color: #8c89a0; border: 1px solid #3c394e; opacity: 1; cursor: not-allowed; box-shadow: none; }
+    .tool-secondary:disabled { opacity: .48; cursor: not-allowed; color: #8c89a0; }
+    .cancel-button { padding: 0 15px; border: 1px solid rgba(255, 142, 158, .36); background: rgba(255, 142, 158, .08); color: var(--danger); }
+    .cancel-button:hover { background: rgba(255, 142, 158, .16); }
+
+    .progress-panel { display: none; margin-top: 18px; padding: 14px; border: 1px solid #383443; border-radius: 11px; background: #15141e; }
+    .progress-panel.visible { display: block; }
+    .progress-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 10px; }
+    .progress-label { color: #e2dfea; font-size: 12px; font-weight: 600; }
+    .progress-percent { color: var(--accent); font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: #302d39; }
+    .progress-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #9e70f1, #90e7c2); transition: width .15s linear; }
+    .progress-bottom { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-top: 10px; }
+    .progress-detail { color: var(--muted); font-size: 11px; }
+
+    .status-message { display: none; margin: 13px 0 0; padding: 10px 12px; border-radius: 9px; background: rgba(144, 231, 194, .08); color: var(--mint); font-size: 12px; line-height: 1.5; }
+    .status-message.visible { display: block; }
+    .status-message.error { background: rgba(255, 142, 158, .09); color: var(--danger); }
+
+    /* Ads strictly hidden until real ad content actually loads */
+    .ad-card { display: none; min-height: 0; padding: 15px; margin-top: 20px; }
+    .ad-card.has-ad { display: block; }
+    .ad-label { color: #777689; font-size: 9px; font-weight: 700; letter-spacing: 1.2px; text-align: center; text-transform: uppercase; }
+    .native-ad-slot { display: grid; width: 100%; min-height: 0; place-items: center; margin-top: 11px; border: 1px dashed #42414e; border-radius: 11px; color: #717080; font-size: 11px; text-align: center; overflow: hidden; }
+    .ad-card small { display: block; margin-top: 10px; color: #777689; font-size: 10px; line-height: 1.5; text-align: center; }
+
+    .bottom-ad {
+      display: none;
+      width: 100%;
+      min-height: 0;
+      place-items: center;
+      padding: 0;
+      overflow: hidden;
+      border-top: 1px solid #30303e;
+      background: rgba(17, 17, 27, .96);
+    }
+    .bottom-ad.has-ad { display: grid; min-height: 76px; padding: 5px 0; }
+    .bottom-ad-label { display: block; width: 320px; max-width: 100%; margin-bottom: 3px; color: #777689; font-size: 8px; font-weight: 700; letter-spacing: 1.2px; text-align: center; }
+    .banner-slot { display: block; width: 320px; max-width: 100vw; height: 50px; min-height: 50px; }
+
+    .results { display: none; margin-top: 23px; }
+    .results.visible { display: block; }
+    .results-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-bottom: 12px; }
+    .results-count { color: var(--muted); font-size: 11px; }
+    .results-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+    .zip-button { min-height: 34px; padding: 0 11px; border: 1px solid #49425a; border-radius: 9px; background: rgba(165, 119, 255, .12); color: #d3baff; cursor: pointer; font-size: 11px; font-weight: 700; }
+    .zip-button:hover:not(:disabled) { border-color: var(--accent); background: rgba(165, 119, 255, .2); }
+    .zip-button:disabled { opacity: .55; cursor: wait; }
+
+    .info-section { margin-top: 22px; padding: 22px; }
+    .info-section > p { margin: 9px 0 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .how-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+    .how-step { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(17, 17, 27, .45); }
+    .how-step span { display: inline-grid; width: 25px; height: 25px; place-items: center; border-radius: 8px; background: rgba(165, 119, 255, .14); color: #d3baff; font-size: 12px; font-weight: 700; }
+    .how-step h3 { margin: 10px 0 5px; font: 600 14px "Space Grotesk", sans-serif; }
+    .how-step p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .faq-list { margin-top: 12px; }
+    .faq-list details { padding: 13px 0; border-top: 1px solid var(--line); }
+    .faq-list summary { color: #e8e6f1; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .faq-list details p { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+    .clip-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .clip-card { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #171721; }
+    .clip-card video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #09090d; object-fit: contain; }
+    .clip-info { display: flex; justify-content: space-between; gap: 9px; align-items: center; padding: 10px; }
+    .clip-title { min-width: 0; }
+    .clip-title strong { display: block; font-size: 12px; }
+    .clip-title span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .download-button { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 1px solid #49425a; border-radius: 9px; background: rgba(165, 119, 255, .12); color: var(--accent); cursor: pointer; text-decoration: none; }
+    .download-button:hover { background: rgba(165, 119, 255, .23); }
+    .privacy-note { margin: 16px auto 0; color: #828192; font-size: 11px; text-align: center; }
+    .privacy-note a { color: #b7a0dd; text-decoration: none; }
+    .privacy-note a:hover { text-decoration: underline; }
+    .site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 18px; padding: 22px 0 26px; color: #858496; font-size: 12px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 14px; }
+    .footer-links a { color: #b7a0dd; text-decoration: none; }
+    .footer-links a:hover { text-decoration: underline; }
+
+    .lobby-intro { padding: 18px 0 3px; }
+    .lobby-intro h1 { margin-top: 8px; }
+    .tool-group { margin: 22px 0 26px; scroll-margin-top: 18px; }
+    .tool-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
+    .tool-group-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+    .tool-launch { min-width: 0; min-height: 124px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: rgba(25, 25, 37, .9); color: var(--text); text-align: left; cursor: pointer; transition: border-color .18s, transform .18s, background .18s; }
+    .tool-launch:hover { transform: translateY(-2px); border-color: #716188; background: #20202e; }
+    .tool-icon { display: inline-grid; width: 34px; height: 34px; place-items: center; margin-bottom: 10px; border-radius: 10px; background: rgba(165, 119, 255, .13); color: var(--accent); }
+    .tool-launch strong { display: block; font-size: 13px; }
+    .tool-launch small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .ai-badge { display: inline-flex; margin-left: 5px; padding: 2px 6px; border: 1px solid rgba(189, 156, 255, .35); border-radius: 5px; color: #d3baff; font-size: 9px; font-weight: 700; vertical-align: 1px; }
+    .pro-badge { display: inline-flex; margin-left: 5px; padding: 2px 6px; border: 1px solid rgba(144, 231, 194, .35); border-radius: 5px; color: var(--mint); font-size: 9px; font-weight: 700; vertical-align: 1px; }
+
+    .tool-stage { margin-top: 18px; }
+    .tool-stage-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+    .tool-stage-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .back-home, .copy-link-btn { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: #d3baff; cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+    .back-home:hover, .copy-link-btn:hover { border-color: var(--accent); background: rgba(165, 119, 255, .12); }
+
+    .tool-panel { padding: 20px; }
+    .tool-panel h2 { margin-bottom: 6px; }
+    .tool-panel > p { margin: 0 0 16px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .step-heading { margin: 16px 0 8px; font-size: 12px; font-weight: 700; color: #d8c3ff; letter-spacing: .2px; }
+    .tool-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    .tool-fields label, .tool-panel label.field { display: grid; gap: 6px; color: #d2d0df; font-size: 12px; }
+    .label-inline { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }
+    .tool-fields input[type="number"],
+    .tool-fields input[type="text"],
+    .tool-fields select,
+    .tool-panel input[type="number"],
+    .tool-panel select,
+    .tool-panel input[type="text"] {
+      width: 100%;
+      min-width: 0;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #14141e;
+      color: var(--text);
+    }
+
+    /* Fix stretched color pickers */
+    .tool-panel input[type="color"] {
+      width: 44px;
+      height: 32px;
+      min-height: 32px;
+      padding: 2px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #14141e;
+      cursor: pointer;
+    }
+    .color-row { display: flex; align-items: center; gap: 10px; }
+    .color-hex { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+    /* Fix oversized checkboxes */
+    .checkbox-row {
+      display: inline-flex !important;
+      flex-direction: row !important;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      color: #d2d0df;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .checkbox-row input[type="checkbox"],
+    .tool-panel input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 18px;
+      margin: 0;
+      accent-color: var(--accent-strong);
+      cursor: pointer;
+    }
+
+    .tool-panel input[type="range"] { width: 100%; accent-color: var(--accent-strong); }
+    .tool-panel video, .tool-panel canvas, .tool-image-preview {
+      display: block;
+      max-width: 100%;
+      max-height: 430px;
+      margin-top: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #09090d;
+      object-fit: contain;
+    }
+    .tool-panel canvas { height: auto; }
+    .tool-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+    .tool-actions .primary-button { width: auto; min-width: 150px; margin-top: 0; padding: 0 16px; }
+    .tool-secondary { min-height: 42px; padding: 0 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); color: var(--text); cursor: pointer; font-size: 12px; font-weight: 600; }
+    .tool-secondary:hover:not(:disabled) { border-color: #716188; }
+    .tool-status { min-height: 18px; margin: 10px 0 0; color: var(--mint); font-size: 12px; line-height: 1.5; }
+    .tool-status.error { color: var(--danger); }
+    .tool-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
+    .tool-preview-grid img { width: 100%; max-height: 150px; object-fit: contain; border-radius: 8px; background: #09090d; }
+    .tool-note { color: var(--muted); font-size: 11px; line-height: 1.5; }
+
+    /* KB Target preset pills */
+    .kb-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .kb-chip {
+      min-height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--surface-raised);
+      color: #d3baff;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .kb-chip:hover, .kb-chip.active { border-color: var(--accent); background: rgba(165, 119, 255, .18); }
+
+    /* Before / After live comparison slider */
+    .compare-wrap {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      margin-top: 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #09090d;
+      user-select: none;
+    }
+    .compare-wrap img {
+      display: block;
+      max-width: 100%;
+      max-height: 380px;
+      width: auto;
+      height: auto;
+      pointer-events: none;
+    }
+    .compare-after-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      clip-path: inset(0 0 0 50%);
+    }
+    .compare-after-layer img { width: 100%; height: 100%; object-fit: contain; }
+    .compare-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: #fff;
+      box-shadow: 0 0 6px rgba(0,0,0,.6);
+      pointer-events: none;
+    }
+    .compare-range {
+      width: 100%;
+      margin: 8px 0 0;
+      display: block;
+    }
+    .compare-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+      padding: 4px 2px 0;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      font-weight: 700;
+    }
+
+    /* Reels / Shorts Safe Zone Preview Wrapper */
+    .safe-preview-wrap {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      margin-top: 12px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .safe-preview-wrap canvas { margin-top: 0 !important; }
+    .safe-zone-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* Image to PDF reorder list */
+    .pdf-list { display: grid; gap: 8px; margin-top: 12px; }
+    .pdf-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #14141e;
+    }
+    .pdf-item img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #09090d; flex: 0 0 44px; }
+    .pdf-item-name { flex: 1; min-width: 0; font-size: 12px; color: #e7e5ef; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pdf-item-btns { display: flex; gap: 4px; flex: 0 0 auto; }
+    .pdf-item-btns button {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface-raised);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .pdf-item-btns button:hover:not(:disabled) { border-color: var(--accent); }
+    .pdf-item-btns button:disabled { opacity: .35; cursor: not-allowed; }
+
+    .bg-field { display: none; }
+    .bg-field.visible { display: grid; gap: 6px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+
+    @media (max-width: 820px) {
+      .topbar { flex-wrap: wrap; min-height: 58px; gap: 10px; padding: 10px 0 6px; }
+      .tool-nav { order: 3; width: 100%; position: sticky; top: 0; z-index: 4; padding: 6px 0; background: rgba(17, 17, 27, .92); backdrop-filter: blur(12px); }
+    }
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 28px, 600px); }
+      .hero { padding: 20px 0 10px; }
+      .hero-copy { max-width: 440px; font-size: 14px; }
+      h1 { letter-spacing: -1.7px; }
+      .how-steps { grid-template-columns: 1fr; }
+      .info-section { padding: 16px; }
+      .site-footer { flex-direction: column; align-items: flex-start; }
+      .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 460px) {
+      .shell { width: calc(100% - 24px); }
+      .top-note { font-size: 11px; }
+      .main-card { padding: 12px; border-radius: 15px; }
+      .section-heading { margin-bottom: 10px; }
+      .drop-zone { min-height: 128px; padding: 14px; }
+      .upload-drop { min-height: 118px; padding: 14px; }
+      .split-options { margin-top: 14px; }
+      .primary-button { margin-top: 12px; }
+      .presets { gap: 6px; }
+      .preset { min-height: 51px; }
+      .preset strong { font-size: 12px; }
+      .preset span { font-size: 9px; }
+      .clip-list { grid-template-columns: 1fr; }
+      .tool-grid { gap: 8px; }
+      .tool-launch { min-height: 116px; padding: 12px; }
+      .tool-panel { padding: 14px; }
+      .tool-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .tool-stage-bar { flex-wrap: wrap; }
+      .bottom-ad.has-ad { min-height: 73px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar shell">
+    <a class="brand" href="#lobby" aria-label="ClipForge home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6.5h14v11H5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg>
+      </span>
+      <span class="brand-name">clip<span>forge</span></span>
+    </a>
+    <nav class="tool-nav" aria-label="Toolkit navigation">
+      <a href="#lobby">Home</a>
+      <a href="#video-tools">Video</a>
+      <a href="#photo-tools">Photo &amp; PDF</a>
+      <a href="#ai-tools">AI</a>
+    </nav>
+    <div class="top-note"><span class="privacy-dot"></span> Private by design</div>
+  </header>
+
+  <main class="shell">
+    <section class="hero lobby-intro" id="lobby">
+      <div class="eyebrow">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z" fill="currentColor"/></svg>
+        Video · Photo · PDF · AI toolkit
+      </div>
+      <h1>Make more.<br><span class="highlight">Keep it yours.</span></h1>
+      <p class="hero-copy">A fast, private toolkit for video, photos, PDFs, passport sheets and AI-powered edits. Choose a tool to get started — your files stay on your device.</p>
+    </section>
+
+    <section class="tool-group" id="video-tools" aria-labelledby="video-tools-heading">
+      <div class="tool-group-heading"><div><h2 id="video-tools-heading">Video Tools</h2><p>Trim, transform and export video locally in your browser.</p></div></div>
+      <div class="tool-grid">
+        <button class="tool-launch" type="button" data-tool="splitter">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></span>
+          <strong>Video Splitter</strong>
+          <small>15s, 30s, 60s or custom clips · ZIP export</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="trim">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="9" y1="5" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="19"/></svg></span>
+          <strong>Custom Range Cut</strong>
+          <small>Choose a start and end time with a live preview.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="audio">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+          <strong>Speed, Mute &amp; Audio</strong>
+          <small>Adjust playback speed, mute, or extract audio.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="frames">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span>
+          <strong>Frame Grabber</strong>
+          <small>Save JPG or PNG snapshots; bundle frames in ZIP.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="resize">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
+          <strong>Resize, Rotate &amp; Compress</strong>
+          <small>Downscale, rotate or flip a video on export.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="gif">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M9 10H7v4h2v-2"/><path d="M12 10v4"/><path d="M15 14v-4h3"/><path d="M15 12h2"/></svg></span>
+          <strong>Short Video to GIF</strong>
+          <small>Create a lightweight animated GIF from 2–5 seconds.</small>
+        </button>
+      </div>
+    </section>
+
+    <section class="tool-group" id="photo-tools" aria-labelledby="photo-tools-heading">
+      <div class="tool-group-heading"><div><h2 id="photo-tools-heading">Photo &amp; PDF Tools</h2><p>Quick canvas-powered edits without sending images anywhere.</p></div></div>
+      <div class="tool-grid">
+        <button class="tool-launch" type="button" data-tool="compress">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+          <strong>Photo Compressor <span class="pro-badge">KB</span></strong>
+          <small>Exact KB target, JPG/PNG/WEBP, compare slider &amp; batch ZIP.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="convert">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span>
+          <strong>Photo Format Converter</strong>
+          <small>Single or batch convert JPG, PNG &amp; WEBP with ZIP export.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="crop">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></span>
+          <strong>Social &amp; DP Cropper</strong>
+          <small>Zoom, offset &amp; Reels safe zone guide for 9:16, 16:9, 1:1, 4:5.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="editor">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg></span>
+          <strong>Thumbnail &amp; Watermark Editor</strong>
+          <small>Outlined text, background pill, opacity, size &amp; logo overlay.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="pdf">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
+          <strong>Image to PDF</strong>
+          <small>A4/Letter, orientation, margins &amp; drag/arrow reordering.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="passport">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.2"/><path d="M5.5 16.5c.8-2 2.1-3 3.5-3s2.7 1 3.5 3"/><line x1="15" y1="9" x2="19" y2="9"/><line x1="15" y1="13" x2="19" y2="13"/></svg></span>
+          <strong>Passport Photo Sheet <span class="pro-badge">NEW</span></strong>
+          <small>A4 or 4×6 sheet with 6, 8 or 12 ID copies · PNG &amp; PDF export.</small>
+        </button>
+      </div>
+    </section>
+
+    <section class="tool-group" id="ai-tools" aria-labelledby="ai-tools-heading">
+      <div class="tool-group-heading"><div><h2 id="ai-tools-heading">AI Tools <span class="ai-badge">AI</span></h2><p>Optional AI runs in your browser; model download needs an internet connection.</p></div></div>
+      <div class="tool-grid">
+        <button class="tool-launch" type="button" data-tool="background">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6l-5 3.6 1.9-5.8L4 8.8h6.1L12 3z"/></svg></span>
+          <strong>Background Remover &amp; Changer <span class="ai-badge">AI</span></strong>
+          <small>Remove a photo background, compare live &amp; export PNG or new backdrop.</small>
+        </button>
+      </div>
+    </section>
+
+    <section class="tool-stage" id="tool-stage" hidden aria-live="polite">
+      <div class="tool-stage-bar">
+        <h2 id="active-tool-title">Tool</h2>
+        <div class="tool-stage-actions">
+          <button class="copy-link-btn" id="copy-tool-link" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            Copy Tool Link
+          </button>
+          <button class="back-home" id="back-home" type="button">← Back to toolkit</button>
+        </div>
+      </div>
+
+      <!-- 1. Video Splitter -->
+      <div class="workspace tool-panel" id="panel-splitter" data-title="Video Splitter" hidden>
+        <section class="card main-card" aria-labelledby="split-heading">
+          <div class="section-heading">
+            <h2 id="split-heading">Split your video</h2>
+            <span class="step-label">100% local on device</span>
+          </div>
+
+          <label class="drop-zone" id="drop-zone" for="file-input">
+            <input id="file-input" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
+            <span class="upload-icon" aria-hidden="true">
+              <svg width="23" height="23" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <p class="drop-title">Drop your video here or <span style="color:var(--accent)">browse files</span></p>
+            <p class="drop-copy">Choose a video to preview it and pick your clip length</p>
+            <p class="upload-helper">MP4, WebM, or MOV · Your video stays on this device. Keep this tab open while clips render.</p>
+            <span class="file-types" aria-hidden="true"><span class="file-type">MP4</span><span class="file-type">WEBM</span><span class="file-type">MOV</span></span>
+          </label>
+
+          <div class="video-preview" id="video-preview">
+            <video id="source-video" controls playsinline preload="metadata"></video>
+            <div class="video-meta">
+              <span class="file-name" id="file-name"></span>
+              <span class="duration" id="duration-label">--:--</span>
+              <button type="button" class="change-file" id="change-file">Change</button>
+            </div>
+          </div>
+
+          <div class="split-options">
+            <div class="option-title">Choose a clip length</div>
+            <div class="presets" role="group" aria-label="Clip length presets">
+              <button type="button" class="preset active" data-seconds="15" aria-pressed="true"><strong>15 sec</strong><span>Reels</span></button>
+              <button type="button" class="preset" data-seconds="30" aria-pressed="false"><strong>30 sec</strong><span>WhatsApp Status</span></button>
+              <button type="button" class="preset" data-seconds="60" aria-pressed="false"><strong>60 sec</strong><span>Stories</span></button>
+              <button type="button" class="preset" data-seconds="custom" aria-pressed="false"><strong>Custom</strong><span>Your length</span></button>
+            </div>
+            <div class="custom-row" id="custom-row" hidden style="display:none;">
+              <label class="custom-input-wrap" for="custom-seconds">
+                <input id="custom-seconds" type="number" min="1" max="3600" step="1" placeholder="Enter seconds" aria-label="Custom clip length in seconds">
+                <span>seconds</span>
+              </label>
+              <button type="button" class="custom-apply" id="custom-apply">Apply</button>
+            </div>
+          </div>
+
+          <button type="button" class="primary-button" id="split-button" disabled>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5v14l11-7L8 5Z" fill="currentColor"/></svg>
+            Split video
+          </button>
+
+          <div class="progress-panel" id="progress-panel" aria-live="polite">
+            <div class="progress-top"><span class="progress-label" id="progress-label">Preparing your video…</span><span class="progress-percent" id="progress-percent">0%</span></div>
+            <div class="progress-track" role="progressbar" aria-label="Splitting progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="progress-fill"></div></div>
+            <div class="progress-bottom"><span class="progress-detail" id="progress-detail">Keep this tab open while your clips are created.</span><button type="button" class="cancel-button" id="cancel-button">Cancel</button></div>
+          </div>
+          <p class="status-message" id="status-message" role="status"></p>
+
+          <section class="results" id="results" aria-labelledby="results-heading">
+            <div class="results-heading">
+              <h2 id="results-heading">Your clips</h2>
+              <div class="results-actions">
+                <span class="results-count" id="results-count"></span>
+                <button type="button" class="zip-button" id="download-all" hidden disabled>Download All (ZIP)</button>
+              </div>
+            </div>
+            <div class="clip-list" id="clip-list"></div>
+          </section>
+          <p class="privacy-note">Your videos never leave your device. <a href="privacy.html">Privacy details</a></p>
+        </section>
+      </div>
+
+      <!-- 2. Custom Range Cut -->
+      <section class="card tool-panel" id="panel-trim" data-title="Custom Range Cut" hidden>
+        <h2>Custom Range Cut</h2>
+        <p>Choose a range, preview it, then export locally. Clips are recorded in real time; keep this tab open.</p>
+        <label class="upload-drop" for="trim-file" data-drop-for="trim-file">
+          <input id="trim-file" type="file" accept="video/*,.mp4,.webm,.mov">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop a video here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">MP4</span><span class="file-type">WEBM</span><span class="file-type">MOV</span></span>
+          <p class="upload-picked" id="trim-picked" hidden></p>
+        </label>
+        <p class="empty-media-hint" id="trim-hint">Select a video to unlock the live preview and range sliders.</p>
+        <video id="trim-video" controls playsinline preload="metadata" hidden></video>
+        <div class="tool-fields">
+          <label>Start · seconds<input id="trim-start" type="number" min="0" step="0.1" value="0"></label>
+          <label>End · seconds<input id="trim-end" type="number" min="0.1" step="0.1" value="6"></label>
+        </div>
+        <div class="tool-fields">
+          <label>Start slider<input id="trim-start-range" type="range" min="0" max="6" step="0.1" value="0"></label>
+          <label>End slider<input id="trim-end-range" type="range" min="0.1" max="6" step="0.1" value="6"></label>
+        </div>
+        <label class="checkbox-row"><input id="trim-mute" type="checkbox"> Mute exported clip</label>
+        <div class="tool-actions"><button class="primary-button" id="trim-export" type="button" disabled>Export selected range</button></div>
+        <p class="tool-status" id="trim-status" role="status"></p>
+      </section>
+
+      <!-- 3. Speed, Mute & Audio -->
+      <section class="card tool-panel" id="panel-audio" data-title="Speed, Mute & Audio" hidden>
+        <h2>Speed, Mute &amp; Audio</h2>
+        <p>Playback speed and mute affect preview. Audio export is performed on this device.</p>
+        <label class="upload-drop" for="audio-file" data-drop-for="audio-file">
+          <input id="audio-file" type="file" accept="video/*,.mp4,.webm,.mov">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop a video here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">MP4</span><span class="file-type">WEBM</span><span class="file-type">MOV</span></span>
+          <p class="upload-picked" id="audio-picked" hidden></p>
+        </label>
+        <video id="audio-video" controls playsinline preload="metadata" hidden></video>
+        <div class="tool-fields">
+          <label>Playback / export speed<select id="audio-speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+          <label>Audio format<select id="audio-format"><option value="webm">WEBM audio</option><option value="wav">WAV audio</option></select></label>
+        </div>
+        <label class="checkbox-row"><input id="audio-mute" type="checkbox"> Mute preview</label>
+        <div class="tool-actions">
+          <button class="primary-button" id="audio-video-export" type="button" disabled>Export video at selected speed</button>
+          <button class="tool-secondary" id="audio-export" type="button" disabled>Extract audio</button>
+        </div>
+        <p class="tool-status" id="audio-status" role="status"></p>
+      </section>
+
+      <!-- 4. Frame Grabber -->
+      <section class="card tool-panel" id="panel-frames" data-title="Frame Grabber" hidden>
+        <h2>Frame Grabber</h2>
+        <p>Seek to a frame, then save an individual snapshot or package captured frames as a ZIP.</p>
+        <label class="upload-drop" for="frame-file" data-drop-for="frame-file">
+          <input id="frame-file" type="file" accept="video/*,.mp4,.webm,.mov">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop a video here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">MP4</span><span class="file-type">WEBM</span><span class="file-type">MOV</span></span>
+          <p class="upload-picked" id="frame-picked" hidden></p>
+        </label>
+        <video id="frame-video" controls playsinline preload="metadata" hidden></video>
+        <label class="field" style="margin-top:12px;">Timeline<input id="frame-time" type="range" min="0" max="1" step="0.01" value="0"></label>
+        <div class="tool-fields"><label>Snapshot format<select id="frame-format"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select></label></div>
+        <div class="tool-actions">
+          <button class="primary-button" id="frame-save" type="button" disabled>Save snapshot</button>
+          <button class="tool-secondary" id="frame-zip" type="button" disabled>Download frames (ZIP)</button>
+        </div>
+        <div class="tool-preview-grid" id="frame-list"></div>
+        <p class="tool-status" id="frame-status" role="status"></p>
+      </section>
+
+      <!-- 5. Resize, Rotate & Compress -->
+      <section class="card tool-panel" id="panel-resize" data-title="Resize, Rotate & Compress" hidden>
+        <h2>Resize, Rotate &amp; Compress</h2>
+        <p id="resize-meta">Choose a video to inspect its metadata. Export is real-time and depends on browser codec support.</p>
+        <label class="upload-drop" for="resize-file" data-drop-for="resize-file">
+          <input id="resize-file" type="file" accept="video/*,.mp4,.webm,.mov">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop a video here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">MP4</span><span class="file-type">WEBM</span><span class="file-type">MOV</span></span>
+          <p class="upload-picked" id="resize-picked" hidden></p>
+        </label>
+        <video id="resize-video" controls playsinline preload="metadata" hidden></video>
+        <div class="tool-fields">
+          <label>Resolution<select id="resize-size"><option value="original">Original</option><option value="720">720p</option><option value="480">480p</option></select></label>
+          <label>Rotation<select id="resize-rotation"><option value="0">No rotation</option><option value="90">Rotate 90°</option><option value="180">Rotate 180°</option><option value="270">Rotate 270°</option></select></label>
+        </div>
+        <label class="checkbox-row"><input id="resize-flip" type="checkbox"> Flip horizontally</label>
+        <div class="tool-actions"><button class="primary-button" id="resize-export" type="button" disabled>Export transformed video</button></div>
+        <p class="tool-status" id="resize-status" role="status"></p>
+      </section>
+
+      <!-- 6. Short Video to GIF -->
+      <section class="card tool-panel" id="panel-gif" data-title="Short Video to GIF" hidden>
+        <h2>Short Video to GIF</h2>
+        <p>Choose a 2–5 second range. GIF encoding is loaded only when you open this tool and is capped for mobile performance.</p>
+        <label class="upload-drop" for="gif-file" data-drop-for="gif-file">
+          <input id="gif-file" type="file" accept="video/*,.mp4,.webm,.mov">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop a video here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">MP4</span><span class="file-type">WEBM</span><span class="file-type">MOV</span></span>
+          <p class="upload-picked" id="gif-picked" hidden></p>
+        </label>
+        <video id="gif-video" controls playsinline preload="metadata" hidden></video>
+        <div class="tool-fields">
+          <label>Start · seconds<input id="gif-start" type="number" min="0" step="0.1" value="0"></label>
+          <label>Length · seconds<select id="gif-length"><option>2</option><option>3</option><option selected>4</option><option>5</option></select></label>
+        </div>
+        <div class="tool-actions"><button class="primary-button" id="gif-export" type="button" disabled>Create GIF</button></div>
+        <p class="tool-status" id="gif-status" role="status"></p>
+      </section>
+
+      <!-- 7. Photo Compressor (with Exact KB Target + Format + Before/After Slider + Batch Mode) -->
+      <section class="card tool-panel" id="panel-compress" data-title="Photo Compressor" hidden>
+        <h2>Photo Compressor</h2>
+        <p>Adjust quality, pick an output format, or set an exact KB target for exam/government forms. Select multiple photos for batch ZIP export. Tip: press <strong>Ctrl+V</strong> to paste an image.</p>
+        <label class="upload-drop" for="compress-file" data-drop-for="compress-file">
+          <input id="compress-file" type="file" accept="image/*" multiple>
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop photo(s) here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span><span class="file-type">BATCH</span></span>
+          <p class="upload-picked" id="compress-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label>
+            <span class="label-inline">Quality · <strong id="compress-quality-label">80%</strong></span>
+            <input id="compress-quality" type="range" min="10" max="100" value="80">
+          </label>
+          <label>Output format
+            <select id="compress-format">
+              <option value="image/jpeg">JPG</option>
+              <option value="image/webp">WEBP</option>
+              <option value="image/png">PNG</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" style="margin-top:12px;">Exact target size · KB (optional, auto-lowers quality)
+          <input id="compress-target" type="number" min="5" max="10000" placeholder="e.g. 50 for 50 KB">
+        </label>
+        <div class="kb-presets" role="group" aria-label="Target KB presets">
+          <button type="button" class="kb-chip" data-kb="20">20 KB</button>
+          <button type="button" class="kb-chip" data-kb="50">50 KB</button>
+          <button type="button" class="kb-chip" data-kb="100">100 KB</button>
+          <button type="button" class="kb-chip" data-kb="200">200 KB</button>
+          <button type="button" class="kb-chip" data-kb="">Clear</button>
+        </div>
+        <div class="tool-actions">
+          <button class="primary-button" id="compress-export" type="button" disabled>Compress &amp; download</button>
+        </div>
+        <p class="tool-status" id="compress-status" role="status"></p>
+        <div id="compress-compare-box" hidden>
+          <div class="compare-wrap">
+            <img id="compress-before-img" alt="Original photo">
+            <div class="compare-after-layer" id="compress-after-layer">
+              <img id="compress-after-img" alt="Compressed photo">
+            </div>
+            <div class="compare-divider" id="compress-divider"></div>
+          </div>
+          <div style="max-width:460px;">
+            <input type="range" class="compare-range" id="compress-compare-range" min="0" max="100" value="50" aria-label="Before and after comparison slider">
+            <div class="compare-labels"><span>Original</span><span>Compressed</span></div>
+          </div>
+        </div>
+        <canvas id="compress-canvas" hidden></canvas>
+      </section>
+
+      <!-- 8. Photo Format Converter (with Batch Mode) -->
+      <section class="card tool-panel" id="panel-convert" data-title="Photo Format Converter" hidden>
+        <h2>Photo Format Converter</h2>
+        <p>Convert one or multiple images between JPG, PNG and WEBP with the browser's canvas encoder. Multiple images download as a ZIP.</p>
+        <label class="upload-drop" for="convert-file" data-drop-for="convert-file">
+          <input id="convert-file" type="file" accept="image/*" multiple>
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop photo(s) here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span><span class="file-type">BATCH</span></span>
+          <p class="upload-picked" id="convert-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label>Output format
+            <select id="convert-format">
+              <option value="image/jpeg">JPG</option>
+              <option value="image/png">PNG</option>
+              <option value="image/webp">WEBP</option>
+            </select>
+          </label>
+        </div>
+        <div class="tool-actions"><button class="primary-button" id="convert-export" type="button" disabled>Convert &amp; download</button></div>
+        <p class="tool-status" id="convert-status" role="status"></p>
+        <canvas id="convert-canvas" hidden></canvas>
+      </section>
+
+      <!-- 9. Social & DP Cropper (Consistent Title + Zoom/Offset + Safe Zone Overlay) -->
+      <section class="card tool-panel" id="panel-crop" data-title="Social & DP Cropper" hidden>
+        <h2>Social &amp; DP Cropper</h2>
+        <p>Fit your photo to a popular aspect ratio with live zoom/offset preview. Toggle the Reels/Shorts guide to check button safe areas (guide is never exported).</p>
+        <label class="upload-drop" for="crop-file" data-drop-for="crop-file">
+          <input id="crop-file" type="file" accept="image/*">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop a photo here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span></span>
+          <p class="upload-picked" id="crop-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label>Preset
+            <select id="crop-preset">
+              <option value="9:16">9:16 · Reels / Shorts</option>
+              <option value="16:9">16:9 · YouTube</option>
+              <option value="1:1">1:1 · WhatsApp DP</option>
+              <option value="4:5">4:5 · Instagram Post</option>
+            </select>
+          </label>
+          <label><span class="label-inline">Zoom · <strong id="crop-zoom-label">1.0×</strong></span><input id="crop-zoom" type="range" min="1" max="2.5" step="0.05" value="1"></label>
+          <label><span class="label-inline">Horizontal · <strong id="crop-ox-label">0%</strong></span><input id="crop-ox" type="range" min="-50" max="50" step="1" value="0"></label>
+          <label><span class="label-inline">Vertical · <strong id="crop-oy-label">0%</strong></span><input id="crop-oy" type="range" min="-50" max="50" step="1" value="0"></label>
+        </div>
+        <label class="checkbox-row"><input id="crop-safe-zone" type="checkbox"> Show Reels / Shorts UI Guide</label>
+        <div class="safe-preview-wrap" id="crop-preview-wrap" hidden>
+          <canvas id="crop-canvas"></canvas>
+          <svg class="safe-zone-svg" id="crop-safe-svg" viewBox="0 0 100 177" preserveAspectRatio="none" hidden aria-hidden="true">
+            <rect x="0" y="0" width="100" height="22" fill="rgba(255,80,100,.18)"/>
+            <rect x="0" y="140" width="100" height="37" fill="rgba(255,80,100,.24)"/>
+            <rect x="82" y="78" width="18" height="62" fill="rgba(255,80,100,.22)"/>
+            <rect x="5" y="24" width="75" height="114" fill="none" stroke="#90e7c2" stroke-width="0.9" stroke-dasharray="3 2"/>
+            <text x="50" y="13" fill="#ffd2d8" font-size="5" text-anchor="middle" font-family="sans-serif">TOP UI</text>
+            <text x="42" y="156" fill="#ffd2d8" font-size="5" text-anchor="middle" font-family="sans-serif">CAPTION / AUDIO</text>
+            <text x="91" y="110" fill="#ffd2d8" font-size="4.3" text-anchor="middle" font-family="sans-serif" transform="rotate(-90 91 110)">ICONS</text>
+          </svg>
+        </div>
+        <div class="tool-actions"><button class="primary-button" id="crop-export" type="button" disabled>Crop &amp; download</button></div>
+        <p class="tool-status" id="crop-status" role="status"></p>
+      </section>
+
+      <!-- 10. Thumbnail & Watermark Editor (Fixed Checkbox, Color Picker, Size/Pos/Opacity + Safe Zone Guide) -->
+      <section class="card tool-panel" id="panel-editor" data-title="Thumbnail & Watermark Editor" hidden>
+        <h2>Thumbnail &amp; Watermark Editor</h2>
+        <p>Upload a photo or captured video frame, then add a bold title or watermark with custom size, position, opacity and optional logo.</p>
+        <label class="upload-drop" for="editor-file" data-drop-for="editor-file">
+          <input id="editor-file" type="file" accept="image/*">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop photo or frame here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span></span>
+          <p class="upload-picked" id="editor-picked" hidden></p>
+        </label>
+        <div class="tool-actions">
+          <button class="tool-secondary" id="editor-use-frame" type="button">Use latest captured frame</button>
+        </div>
+        <label class="field" style="margin-top:12px;">Optional logo / watermark image<input id="editor-logo" type="file" accept="image/*"></label>
+        <div class="tool-fields">
+          <label>Text<input id="editor-text" type="text" maxlength="80" placeholder="Your title or watermark"></label>
+          <label>Text color
+            <span class="color-row"><input id="editor-color" type="color" value="#ffffff"><span class="color-hex" id="editor-color-hex">#ffffff</span></span>
+          </label>
+          <label><span class="label-inline">Font size · <strong id="editor-size-label">6.5%</strong></span><input id="editor-size" type="range" min="3" max="12" step="0.5" value="6.5"></label>
+          <label>Position
+            <select id="editor-position">
+              <option value="bottom">Bottom</option>
+              <option value="center">Center</option>
+              <option value="top">Top</option>
+            </select>
+          </label>
+          <label><span class="label-inline">Opacity · <strong id="editor-opacity-label">100%</strong></span><input id="editor-opacity" type="range" min="20" max="100" step="5" value="100"></label>
+          <label>Text outline<select id="editor-outline"><option value="0">No outline</option><option value="2" selected>Thin</option><option value="4">Bold</option></select></label>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:16px;">
+          <label class="checkbox-row"><input id="editor-pill" type="checkbox" checked> Add background pill</label>
+          <label class="checkbox-row"><input id="editor-safe-zone" type="checkbox"> Show Reels / Shorts UI Guide</label>
+        </div>
+        <div class="safe-preview-wrap" id="editor-preview-wrap" hidden>
+          <canvas id="editor-canvas"></canvas>
+          <svg class="safe-zone-svg" id="editor-safe-svg" viewBox="0 0 100 177" preserveAspectRatio="none" hidden aria-hidden="true">
+            <rect x="0" y="0" width="100" height="22" fill="rgba(255,80,100,.18)"/>
+            <rect x="0" y="140" width="100" height="37" fill="rgba(255,80,100,.24)"/>
+            <rect x="82" y="78" width="18" height="62" fill="rgba(255,80,100,.22)"/>
+            <rect x="5" y="24" width="75" height="114" fill="none" stroke="#90e7c2" stroke-width="0.9" stroke-dasharray="3 2"/>
+            <text x="50" y="13" fill="#ffd2d8" font-size="5" text-anchor="middle" font-family="sans-serif">TOP UI</text>
+            <text x="42" y="156" fill="#ffd2d8" font-size="5" text-anchor="middle" font-family="sans-serif">CAPTION / AUDIO</text>
+            <text x="91" y="110" fill="#ffd2d8" font-size="4.3" text-anchor="middle" font-family="sans-serif" transform="rotate(-90 91 110)">ICONS</text>
+          </svg>
+        </div>
+        <div class="tool-actions">
+          <button class="tool-secondary" id="editor-preview" type="button" disabled>Preview</button>
+          <button class="primary-button" id="editor-export" type="button" disabled>Download image</button>
+        </div>
+        <p class="tool-status" id="editor-status" role="status"></p>
+      </section>
+
+      <!-- 11. Image to PDF (Page Size, Orientation, Margin, Reorder) -->
+      <section class="card tool-panel" id="panel-pdf" data-title="Image to PDF" hidden>
+        <h2>Image to PDF</h2>
+        <p>Select multiple images, reorder them with the arrow buttons, pick page size, orientation and margins, then export one PDF locally.</p>
+        <label class="upload-drop" for="pdf-files" data-drop-for="pdf-files">
+          <input id="pdf-files" type="file" accept="image/*" multiple>
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop images here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span><span class="file-type">MULTI</span></span>
+          <p class="upload-picked" id="pdf-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label>Page size
+            <select id="pdf-size">
+              <option value="a4">A4</option>
+              <option value="letter">Letter</option>
+              <option value="fit">Fit to image</option>
+            </select>
+          </label>
+          <label>Orientation
+            <select id="pdf-orientation">
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </label>
+          <label>Margins
+            <select id="pdf-margin">
+              <option value="0">None (0 pt)</option>
+              <option value="18" selected>Small (18 pt)</option>
+              <option value="36">Normal (36 pt)</option>
+            </select>
+          </label>
+        </div>
+        <div class="pdf-list" id="pdf-list"></div>
+        <div class="tool-actions"><button class="primary-button" id="pdf-export" type="button" disabled>Create PDF</button></div>
+        <p class="tool-status" id="pdf-status" role="status"></p>
+      </section>
+
+      <!-- 12. Passport / ID Photo Sheet Maker -->
+      <section class="card tool-panel" id="panel-passport" data-title="Passport / ID Photo Sheet Maker" hidden>
+        <h2>Passport / ID Photo Sheet Maker <span class="pro-badge">NEW</span></h2>
+        <p>Arrange passport-size copies on a printable A4 or 4×6 inch sheet with optional cutting borders. Export as crisp PNG or PDF directly on your device.</p>
+        <label class="upload-drop" for="passport-file" data-drop-for="passport-file">
+          <input id="passport-file" type="file" accept="image/*">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop portrait photo here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span></span>
+          <p class="upload-picked" id="passport-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label>Sheet size
+            <select id="passport-sheet">
+              <option value="4x6">4 × 6 inch (Photo print)</option>
+              <option value="a4">A4 Sheet</option>
+            </select>
+          </label>
+          <label>Copies
+            <select id="passport-copies">
+              <option value="6">6 copies</option>
+              <option value="8" selected>8 copies</option>
+              <option value="12">12 copies</option>
+            </select>
+          </label>
+        </div>
+        <label class="checkbox-row"><input id="passport-border" type="checkbox" checked> Add thin cutting border</label>
+        <div class="tool-actions">
+          <button class="primary-button" id="passport-export-png" type="button" disabled>Export PNG sheet</button>
+          <button class="tool-secondary" id="passport-export-pdf" type="button" disabled>Export PDF sheet</button>
+        </div>
+        <p class="tool-status" id="passport-status" role="status"></p>
+        <canvas id="passport-canvas" hidden></canvas>
+      </section>
+
+      <!-- 13. AI Background Remover & Changer (Fixed Step Numbering, Hidden Conditional Fields, Color Picker, Compare Slider) -->
+      <section class="card tool-panel" id="panel-background" data-title="Background Remover & Changer" hidden>
+        <h2>Background Remover &amp; Changer <span class="ai-badge">AI</span></h2>
+        <p>Segmentation runs in your browser. The AI engine and model download on first use; your image is not uploaded. First use needs internet and a supported device.</p>
+
+        <div class="step-heading">1. Choose your main photo</div>
+        <label class="upload-drop" for="bg-file" data-drop-for="bg-file">
+          <input id="bg-file" type="file" accept="image/*">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop a photo here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span></span>
+          <p class="upload-picked" id="bg-picked" hidden></p>
+        </label>
+
+        <div class="step-heading">2. Choose background style</div>
+        <div class="tool-fields">
+          <label>Background
+            <select id="bg-mode">
+              <option value="transparent">Transparent</option>
+              <option value="solid">Solid color</option>
+              <option value="gradient">Gradient</option>
+              <option value="image">Custom image</option>
+            </select>
+          </label>
+          <label class="bg-field" id="bg-solid-field" data-mode="solid" hidden style="display:none;">Solid color
+            <span class="color-row"><input id="bg-color" type="color" value="#8b5cf6"><span class="color-hex" id="bg-color-hex">#8b5cf6</span></span>
+          </label>
+          <label class="bg-field" id="bg-image-field" data-mode="image" hidden style="display:none;">Custom background
+            <input id="bg-image" type="file" accept="image/*">
+          </label>
+        </div>
+
+        <div class="step-heading">3. Remove &amp; export</div>
+        <div class="tool-actions">
+          <button class="primary-button" id="bg-remove" type="button" disabled>Remove background</button>
+          <button class="tool-secondary" id="bg-export" type="button" disabled>Export PNG</button>
+        </div>
+        <progress id="bg-progress" max="1" value="0" hidden style="width:100%; margin-top:12px; accent-color:var(--accent-strong);"></progress>
+        <div id="bg-compare-box" hidden>
+          <div class="compare-wrap">
+            <img id="bg-before-img" alt="Original photo">
+            <div class="compare-after-layer" id="bg-after-layer">
+              <img id="bg-after-img" alt="Background removed photo">
+            </div>
+            <div class="compare-divider" id="bg-divider"></div>
+          </div>
+          <div style="max-width:460px;">
+            <input type="range" class="compare-range" id="bg-compare-range" min="0" max="100" value="50" aria-label="Before and after comparison slider">
+            <div class="compare-labels"><span>Original</span><span>Processed</span></div>
+          </div>
+        </div>
+        <canvas id="bg-canvas" hidden></canvas>
+        <p class="tool-status" id="bg-status" role="status"></p>
+      </section>
+    </section>
+
+    <aside class="card ad-card" id="native-ad-card" aria-label="Advertisement">
+      <div class="ad-label">ADVERTISEMENT</div>
+      <div class="native-ad-slot">
+        <script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/fa349d49f81d382f19909e5b05bbf326"></script>
+        <div id="container-fa349d49f81d382f19909e5b05bbf326"></div>
+      </div>
+      <small>Third-party ads may collect browser, device, and ad interaction data. See the ad provider's privacy information for details.</small>
+    </aside>
+
+    <section class="card info-section" id="how-it-works" aria-labelledby="how-heading">
+      <h2 id="how-heading">How it works</h2>
+      <p>Choose a Video, Photo, PDF or AI tool, select media from your device, then preview and export. Files are processed locally; optional tools load their libraries only when opened.</p>
+      <div class="how-steps">
+        <article class="how-step">
+          <span aria-hidden="true">1</span>
+          <h3>Choose a tool</h3>
+          <p>Browse Video, Photo &amp; PDF, or AI tools from the ClipForge lobby.</p>
+        </article>
+        <article class="how-step">
+          <span aria-hidden="true">2</span>
+          <h3>Select your media</h3>
+          <p>Choose or drag-and-drop a local video or image. Your media stays on your device.</p>
+        </article>
+        <article class="how-step">
+          <span aria-hidden="true">3</span>
+          <h3>Preview and export</h3>
+          <p>Adjust settings, preview results live and download locally.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="card info-section" id="faq" aria-labelledby="faq-heading">
+      <h2 id="faq-heading">Frequently asked questions</h2>
+      <div class="faq-list">
+        <details>
+          <summary>Are my videos and photos uploaded?</summary>
+          <p>No. ClipForge reads and processes selected media locally on your device. Files are not sent to ClipForge servers.</p>
+        </details>
+        <details>
+          <summary>Which video formats are supported?</summary>
+          <p>MP4, WebM, and MOV files are accepted. Playback and recording depend on the codecs supported by your browser or Android WebView.</p>
+        </details>
+        <details>
+          <summary>How do I compress a photo to an exact KB size?</summary>
+          <p>Open Photo Compressor, pick a preset like 20 KB, 50 KB, or 100 KB (or type a custom KB number), and click Compress &amp; download. ClipForge automatically adjusts quality to hit your target.</p>
+        </details>
+        <details>
+          <summary>How do I download all clips at once?</summary>
+          <p>After splitting, choose Download All (ZIP). JSZip is loaded from jsDelivr only when you request a ZIP; individual clip downloads do not need it.</p>
+        </details>
+        <details>
+          <summary>Does the AI background remover work offline?</summary>
+          <p>The segmentation engine and model download only when you open the AI tool. After download it runs locally; first use requires an internet connection.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer shell">
+    <span>ClipForge · Private Video, Photo, PDF &amp; AI Toolkit</span>
+    <nav class="footer-links" aria-label="Footer links">
+      <a href="#how-it-works">How it works</a>
+      <a href="#faq">FAQ</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <a href="mailto:sachinbossprajapatiyt@gmail.com">Contact</a>
+    </nav>
+  </footer>
+
+  <div class="bottom-ad" role="complementary" aria-label="Advertisement">
+    <span class="bottom-ad-label">ADVERTISEMENT</span>
+    <div class="banner-slot">
+      <script>
+        atOptions = {
+          'key' : '1619ce721ba8caad81b1fd19488ed0a3',
+          'format' : 'iframe',
+          'height' : 50,
+          'width' : 320,
+          'params' : {}
+        };
+      </script>
+      <script data-cfasync="false" src="https://bauval.org/22/1619ce721ba8caad81b1fd19488ed0a3"></script>
+    </div>
+  </div>
+
+  <script src="tools.js" defer></script>
+  <script>
+    (() => {
+      const fileInput = document.getElementById("file-input");
+      const dropZone = document.getElementById("drop-zone");
+      const sourceVideo = document.getElementById("source-video");
+      const preview = document.getElementById("video-preview");
+      const fileName = document.getElementById("file-name");
+      const durationLabel = document.getElementById("duration-label");
+      const nativeAdCard = document.getElementById("native-ad-card");
+      const nativeAdContainer = document.getElementById("container-fa349d49f81d382f19909e5b05bbf326");
+      const splitButton = document.getElementById("split-button");
+      const cancelButton = document.getElementById("cancel-button");
+      const progressPanel = document.getElementById("progress-panel");
+      const progressFill = document.getElementById("progress-fill");
+      const progressPercent = document.getElementById("progress-percent");
+      const progressLabel = document.getElementById("progress-label");
+      const progressDetail = document.getElementById("progress-detail");
+      const progressTrack = document.querySelector(".progress-track");
+      const statusMessage = document.getElementById("status-message");
+      const results = document.getElementById("results");
+      const clipList = document.getElementById("clip-list");
+      const customRow = document.getElementById("custom-row");
+      const customInput = document.getElementById("custom-seconds");
+      const downloadAllButton = document.getElementById("download-all");
+
+      // Show native ad card only if real ad content loads
+      function updateNativeAdVisibility() {
+        const hasRealAd = Boolean(
+          nativeAdContainer &&
+          (nativeAdContainer.querySelector("iframe, img, a") || nativeAdContainer.childElementCount > 0)
+        );
+        nativeAdCard.classList.toggle("has-ad", hasRealAd);
+      }
+      if (nativeAdContainer) {
+        new MutationObserver(updateNativeAdVisibility).observe(nativeAdContainer, { childList: true, subtree: true });
+        updateNativeAdVisibility();
+        window.setTimeout(updateNativeAdVisibility, 4000);
+      }
+
+      let selectedFile = null;
+      let sourceUrl = null;
+      let chunkSeconds = Number(localStorage.getItem("cf_chunk_seconds")) || 15;
+      let isSplitting = false;
+      let cancelRequested = false;
+      let activeRecorder = null;
+      let generatedUrls = [];
+      let generatedClips = [];
+      let jsZipPromise = null;
+
+      function syncPresetUI(value) {
+        const isPreset = value === 15 || value === 30 || value === 60;
+        document.querySelectorAll(".preset").forEach((preset) => {
+          const active = isPreset ? Number(preset.dataset.seconds) === value : preset.dataset.seconds === "custom";
+          preset.classList.toggle("active", active);
+          preset.setAttribute("aria-pressed", String(active));
+        });
+        if (!isPreset) {
+          customRow.hidden = false;
+          customRow.style.display = "flex";
+          customInput.value = value;
+        } else {
+          customRow.hidden = true;
+          customRow.style.display = "none";
+        }
+      }
+      syncPresetUI(chunkSeconds);
+
+      const formatTime = (seconds) => {
+        if (!Number.isFinite(seconds)) return "--:--";
+        const whole = Math.max(0, Math.floor(seconds));
+        const hours = Math.floor(whole / 3600);
+        const minutes = Math.floor((whole % 3600) / 60);
+        const secs = whole % 60;
+        return hours > 0
+          ? `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+          : `${minutes}:${String(secs).padStart(2, "0")}`;
+      };
+
+      function setStatus(message, isError) {
+        statusMessage.textContent = message;
+        statusMessage.classList.toggle("error", Boolean(isError));
+        statusMessage.classList.toggle("visible", Boolean(message));
+      }
+
+      function setProgress(percent, label, detail) {
+        const value = Math.max(0, Math.min(100, Math.round(percent)));
+        progressFill.style.width = `${value}%`;
+        progressPercent.textContent = `${value}%`;
+        progressTrack.setAttribute("aria-valuenow", String(value));
+        progressLabel.textContent = label;
+        progressDetail.textContent = detail;
+      }
+
+      function clearGeneratedClips() {
+        generatedUrls.forEach((url) => URL.revokeObjectURL(url));
+        generatedUrls = [];
+        generatedClips = [];
+        downloadAllButton.hidden = true;
+        downloadAllButton.disabled = true;
+        downloadAllButton.textContent = "Download All (ZIP)";
+        clipList.replaceChildren();
+        results.classList.remove("visible");
+        document.getElementById("results-count").textContent = "";
+        setProgress(0, "Preparing your video…", "Keep this tab open while your clips are created.");
+        setStatus("", false);
+      }
+
+      function setSelectedFile(file) {
+        if (!file) return;
+        if (!file.type.startsWith("video/") && !/\.(mp4|webm|mov)$/i.test(file.name)) {
+          setStatus("Please choose a video file (MP4, WebM, or MOV).", true);
+          return;
+        }
+        if (file.size > 500 * 1024 * 1024) {
+          setStatus("This video is larger than 500 MB. Try a shorter or smaller file to protect your device's memory.", true);
+          return;
+        }
+        if (isSplitting) return;
+        clearGeneratedClips();
+        selectedFile = file;
+        if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+        sourceUrl = URL.createObjectURL(file);
+        sourceVideo.src = sourceUrl;
+        sourceVideo.load();
+        fileName.textContent = file.name;
+        fileName.title = file.name;
+        durationLabel.textContent = "Loading…";
+        preview.classList.add("visible");
+        dropZone.hidden = true;
+        splitButton.disabled = true;
+      }
+
+      sourceVideo.addEventListener("loadedmetadata", () => {
+        durationLabel.textContent = formatTime(sourceVideo.duration);
+        splitButton.disabled = !selectedFile || !Number.isFinite(sourceVideo.duration) || sourceVideo.duration <= 0;
+      });
+
+      sourceVideo.addEventListener("error", () => {
+        if (selectedFile) {
+          durationLabel.textContent = "Unavailable";
+          splitButton.disabled = true;
+          setStatus("This video's codec could not be decoded by your browser. Try a supported MP4 or WebM file in a recent browser.", true);
+        }
+      });
+
+      fileInput.addEventListener("change", (event) => {
+        setSelectedFile(event.target.files[0]);
+        fileInput.value = "";
+      });
+
+      document.getElementById("change-file").addEventListener("click", () => {
+        if (!isSplitting) fileInput.click();
+      });
+
+      ["dragenter", "dragover"].forEach((name) => {
+        dropZone.addEventListener(name, (event) => {
+          event.preventDefault();
+          dropZone.classList.add("is-dragging");
+        });
+      });
+      ["dragleave", "drop"].forEach((name) => {
+        dropZone.addEventListener(name, (event) => {
+          event.preventDefault();
+          dropZone.classList.remove("is-dragging");
+        });
+      });
+      dropZone.addEventListener("drop", (event) => setSelectedFile(event.dataTransfer.files[0]));
+
+      document.querySelectorAll(".preset").forEach((button) => {
+        button.addEventListener("click", () => {
+          if (isSplitting) return;
+          document.querySelectorAll(".preset").forEach((preset) => {
+            const active = preset === button;
+            preset.classList.toggle("active", active);
+            preset.setAttribute("aria-pressed", String(active));
+          });
+          if (button.dataset.seconds !== "custom") {
+            chunkSeconds = Number(button.dataset.seconds);
+            localStorage.setItem("cf_chunk_seconds", String(chunkSeconds));
+            customRow.hidden = true;
+            customRow.style.display = "none";
+            setStatus("", false);
+          } else {
+            customRow.hidden = false;
+            customRow.style.display = "flex";
+            customInput.focus();
+          }
+        });
+      });
+
+      document.getElementById("custom-apply").addEventListener("click", applyCustomLength);
+      customInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") applyCustomLength();
+      });
+
+      function applyCustomLength() {
+        const value = Number(customInput.value);
+        if (!Number.isInteger(value) || value < 1 || value > 3600) {
+          setStatus("Enter a whole number between 1 and 3600 seconds.", true);
+          customInput.focus();
+          return;
+        }
+        chunkSeconds = value;
+        localStorage.setItem("cf_chunk_seconds", String(chunkSeconds));
+        document.querySelectorAll(".preset").forEach((preset) => {
+          const active = preset.dataset.seconds === "custom";
+          preset.classList.toggle("active", active);
+          preset.setAttribute("aria-pressed", String(active));
+        });
+        setStatus(`Custom clip length set to ${value} seconds.`, false);
+      }
+
+      function seekTo(time) {
+        return new Promise((resolve, reject) => {
+          if (Math.abs(sourceVideo.currentTime - time) < 0.02) {
+            resolve();
+            return;
+          }
+          const onSeeked = () => { cleanup(); resolve(); };
+          const onError = () => { cleanup(); reject(new Error("The video could not seek to the next clip.")); };
+          const cleanup = () => {
+            sourceVideo.removeEventListener("seeked", onSeeked);
+            sourceVideo.removeEventListener("error", onError);
+          };
+          sourceVideo.addEventListener("seeked", onSeeked, { once: true });
+          sourceVideo.addEventListener("error", onError, { once: true });
+          sourceVideo.currentTime = time;
+        });
+      }
+
+      function waitForBoundary(endTime, clipIndex, clipCount, clipStart) {
+        return new Promise((resolve, reject) => {
+          let frameId;
+          const check = () => {
+            if (cancelRequested) { reject(new DOMException("Splitting cancelled.", "AbortError")); return; }
+            if (sourceVideo.error) { reject(new Error("The video playback stopped because the file could not be decoded.")); return; }
+            const elapsed = Math.max(0, Math.min(endTime - clipStart, sourceVideo.currentTime - clipStart));
+            const percent = ((clipIndex + elapsed / (endTime - clipStart)) / clipCount) * 100;
+            setProgress(percent, `Creating clip ${clipIndex + 1} of ${clipCount}`, `${formatTime(sourceVideo.currentTime)} of ${formatTime(sourceVideo.duration)} processed`);
+            if (sourceVideo.ended || sourceVideo.currentTime >= endTime - 0.025) { resolve(); return; }
+            frameId = requestAnimationFrame(check);
+          };
+          frameId = requestAnimationFrame(check);
+          if (cancelRequested) cancelAnimationFrame(frameId);
+        });
+      }
+
+      function recordClip(stream, startTime, endTime, clipIndex, clipCount) {
+        return new Promise(async (resolve, reject) => {
+          const chunks = [];
+          let settled = false;
+          const finish = (error) => {
+            if (settled) return;
+            settled = true;
+            if (error) reject(error);
+            else resolve(new Blob(chunks, { type: activeRecorder.mimeType || "video/webm" }));
+          };
+          try {
+            await seekTo(startTime);
+            if (cancelRequested) throw new DOMException("Splitting cancelled.", "AbortError");
+            const options = {};
+            const mimeType = [
+              "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+              "video/mp4;codecs=avc1",
+              "video/mp4",
+              "video/webm;codecs=vp8,opus",
+              "video/webm;codecs=vp8",
+              "video/webm"
+            ].find((type) => MediaRecorder.isTypeSupported(type));
+            if (mimeType) options.mimeType = mimeType;
+            activeRecorder = new MediaRecorder(stream, options);
+            activeRecorder.ondataavailable = (event) => { if (event.data && event.data.size > 0) chunks.push(event.data); };
+            activeRecorder.onerror = (event) => finish(event.error || new Error("The browser could not record this clip."));
+            activeRecorder.onstop = () => finish();
+            activeRecorder.start();
+            await sourceVideo.play();
+            await waitForBoundary(endTime, clipIndex, clipCount, startTime);
+            sourceVideo.pause();
+            if (activeRecorder.state !== "inactive") activeRecorder.stop();
+          } catch (error) {
+            sourceVideo.pause();
+            if (activeRecorder && activeRecorder.state !== "inactive") activeRecorder.stop();
+            finish(error);
+          }
+        });
+      }
+
+      function renderClip(blob, clipNumber, start, end) {
+        const url = URL.createObjectURL(blob);
+        generatedUrls.push(url);
+        const card = document.createElement("article");
+        card.className = "clip-card";
+        const video = document.createElement("video");
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+        video.src = url;
+        const info = document.createElement("div");
+        info.className = "clip-info";
+        const title = document.createElement("div");
+        title.className = "clip-title";
+        const name = document.createElement("strong");
+        name.textContent = `Clip ${String(clipNumber).padStart(2, "0")}`;
+        const time = document.createElement("span");
+        time.textContent = `${formatTime(end - start)} · ${formatBytes(blob.size)}`;
+        title.append(name, time);
+        const download = document.createElement("a");
+        download.className = "download-button";
+        download.href = url;
+        const extension = blob.type.toLowerCase().includes("mp4") ? "mp4" : "webm";
+        const filename = `${selectedFile.name.replace(/\.[^.]+$/, "")}-clip-${String(clipNumber).padStart(2, "0")}.${extension}`;
+        generatedClips.push({ blob, filename });
+        downloadAllButton.hidden = false;
+        downloadAllButton.disabled = false;
+        download.download = filename;
+        download.setAttribute("aria-label", `Download clip ${clipNumber}`);
+        download.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 18v2h14v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        info.append(title, download);
+        card.append(video, info);
+        clipList.append(card);
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      function loadJSZip() {
+        if (typeof window.JSZip === "function") return Promise.resolve(window.JSZip);
+        if (jsZipPromise) return jsZipPromise;
+        jsZipPromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+          script.async = true;
+          script.onload = () => {
+            if (typeof window.JSZip === "function") resolve(window.JSZip);
+            else { jsZipPromise = null; reject(new Error("JSZip did not load correctly.")); }
+          };
+          script.onerror = () => {
+            jsZipPromise = null;
+            reject(new Error("Could not load JSZip. Check your internet connection or download clips individually."));
+          };
+          document.head.append(script);
+        });
+        return jsZipPromise;
+      }
+
+      downloadAllButton.addEventListener("click", async () => {
+        if (!generatedClips.length) return;
+        const clipsToZip = generatedClips.slice();
+        const archiveBaseName = selectedFile ? selectedFile.name.replace(/\.[^.]+$/, "") : "clipforge";
+        downloadAllButton.disabled = true;
+        downloadAllButton.textContent = "Preparing ZIP…";
+        try {
+          const JSZip = await loadJSZip();
+          const archive = new JSZip();
+          clipsToZip.forEach(({ blob, filename }) => archive.file(filename, blob));
+          const zipBlob = await archive.generateAsync(
+            { type: "blob", compression: "STORE" },
+            (progress) => { downloadAllButton.textContent = `Building ZIP ${Math.round(progress.percent)}%`; }
+          );
+          const zipUrl = URL.createObjectURL(zipBlob);
+          const link = document.createElement("a");
+          link.href = zipUrl;
+          link.download = `${archiveBaseName}-clips.zip`;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(zipUrl), 1000);
+          setStatus(`Downloaded ${clipsToZip.length} clips in a ZIP archive.`, false);
+        } catch (error) {
+          setStatus(error.message || "Could not create the ZIP archive. Download clips individually.", true);
+        } finally {
+          downloadAllButton.disabled = generatedClips.length === 0;
+          downloadAllButton.textContent = "Download All (ZIP)";
+        }
+      });
+
+      async function splitVideo() {
+        if (!selectedFile || isSplitting) return;
+        if (typeof MediaRecorder === "undefined" || !(sourceVideo.captureStream || sourceVideo.mozCaptureStream)) {
+          setStatus("This browser does not support video capture and recording. Try the latest Chrome, Edge, or Firefox.", true);
+          return;
+        }
+        if (!Number.isFinite(sourceVideo.duration) || sourceVideo.duration <= 0) {
+          setStatus("The video's duration is not available. Please choose another video.", true);
+          return;
+        }
+        clearGeneratedClips();
+        isSplitting = true;
+        cancelRequested = false;
+        splitButton.disabled = true;
+        splitButton.textContent = "Splitting…";
+        fileInput.disabled = true;
+        progressPanel.classList.add("visible");
+        setProgress(0, "Preparing your video…", "Keep this tab open while your clips are created.");
+        const duration = sourceVideo.duration;
+        const clipCount = Math.ceil(duration / chunkSeconds);
+        let completed = 0;
+        try {
+          sourceVideo.pause();
+          await seekTo(0);
+          const capture = sourceVideo.captureStream || sourceVideo.mozCaptureStream;
+          const stream = capture.call(sourceVideo);
+          if (!stream.getVideoTracks().some((track) => track.readyState === "live")) {
+            throw new Error("The browser could not capture this video's picture track.");
+          }
+          for (let index = 0; index < clipCount; index += 1) {
+            if (cancelRequested) throw new DOMException("Splitting cancelled.", "AbortError");
+            const start = index * chunkSeconds;
+            const end = Math.min(duration, start + chunkSeconds);
+            const blob = await recordClip(stream, start, end, index, clipCount);
+            if (!blob.size) throw new Error(`Clip ${index + 1} was empty. Try another video or browser.`);
+            renderClip(blob, index + 1, start, end);
+            completed += 1;
+            setProgress((completed / clipCount) * 100, `Created clip ${completed} of ${clipCount}`, `${formatTime(Math.min(duration, completed * chunkSeconds))} of ${formatTime(duration)} processed`);
+          }
+          results.classList.add("visible");
+          document.getElementById("results-count").textContent = `${completed} ${completed === 1 ? "clip" : "clips"} · ready to download`;
+          setStatus(`Done! ${completed} ${completed === 1 ? "clip is" : "clips are"} ready to download.`, false);
+        } catch (error) {
+          if (error.name === "AbortError" || cancelRequested) {
+            setStatus("Splitting cancelled. Any clips completed before cancellation are still available.", false);
+            if (clipList.children.length) {
+              results.classList.add("visible");
+              document.getElementById("results-count").textContent = `${clipList.children.length} completed`;
+            }
+          } else {
+            setStatus(error.message || "Something went wrong while splitting the video.", true);
+            if (clipList.children.length) results.classList.add("visible");
+          }
+        } finally {
+          sourceVideo.pause();
+          if (activeRecorder && activeRecorder.state !== "inactive") activeRecorder.stop();
+          activeRecorder = null;
+          isSplitting = false;
+          fileInput.disabled = false;
+          splitButton.disabled = !selectedFile || !Number.isFinite(sourceVideo.duration);
+          splitButton.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5v14l11-7L8 5Z" fill="currentColor"/></svg> Split video';
+          progressPanel.classList.remove("visible");
+          if (cancelRequested) setProgress(0, "Splitting cancelled", "Choose Split video to start again.");
+        }
+      }
+
+      splitButton.addEventListener("click", splitVideo);
+      cancelButton.addEventListener("click", () => {
+        cancelRequested = true;
+        sourceVideo.pause();
+        if (activeRecorder && activeRecorder.state !== "inactive") activeRecorder.stop();
+      });
+
+      window.addEventListener("beforeunload", () => {
+        if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+        generatedUrls.forEach((url) => URL.revokeObjectURL(url));
+      });
+
+      if ("serviceWorker" in navigator && location.protocol !== "file:") {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch((error) => {
+            console.error("Service worker registration failed:", error);
+          });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
