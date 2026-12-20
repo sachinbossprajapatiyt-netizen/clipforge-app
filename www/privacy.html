@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11111b">
-  <meta name="description" content="ClipForge Privacy Policy: local in-browser Video, Photo, PDF and AI processing with zero media uploads, plus third-party ad disclosures.">
+  <meta name="description" content="ClipForge Privacy Policy: zero ads, zero tracking, and 100% local on-device Video, Photo, PDF and AI processing with transparent CDN disclosures.">
   <link rel="canonical" href="https://clipforge-tool.netlify.app/privacy.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ClipForge">
@@ -81,12 +81,23 @@
     <h2>Temporary browser memory &amp; local preferences</h2>
     <p>Selected media, preview clips, snapshots, and optional ZIP archives are created locally in temporary browser memory for your active session only. ClipForge stores only simple tool preferences (such as your last selected format, quality slider, or preset) in your browser's localStorage so your setup stays convenient. ClipForge has no user accounts, cloud storage, or server-side file history.</p>
 
-    <h2>Third-party advertising &amp; external scripts</h2>
-    <p>To keep ClipForge free, the main page includes third-party advertisement slots served via Adsterra scripts (<code>bauval.org</code>) that stay hidden unless an ad successfully loads. These third-party ad scripts operate independently under the ad provider's own privacy policies and may use cookies, device identifiers, IP address, or browser telemetry to serve and measure ads. ClipForge itself does not share your video or image files with advertisers.</p>
-    <p>The main page loads typography from Google Fonts. When you request a ZIP archive, GIF conversion, or PDF export while online, it loads JSZip, gif.js, or jsPDF from public CDNs to process files locally. Third-party scripts and libraries are not ClipForge servers, and their CDN requests may disclose ordinary connection data such as your IP address.</p>
+    <h2>Zero ads &amp; zero tracking</h2>
+    <p>ClipForge contains <strong>zero advertisements</strong>, no third-party ad networks, no ad SDKs, no analytics trackers, and no cross-site cookies. We do not sell, rent, or share user data.</p>
+
+    <h2>Android file saving &amp; sharing</h2>
+    <p>In the ClipForge Android app, exported clips, photos, PDFs, GIFs, and ZIP archives are saved directly to your device (<code>Documents/ClipForge</code>) using Capacitor Filesystem and can be handed off to other apps through the native Android Share sheet via Capacitor Share. ClipForge never uploads exported files to any server.</p>
+
+    <h2>External CDNs &amp; optional libraries</h2>
+    <p>The app loads no advertising scripts. To keep the app lightweight, specific assets and optional processing libraries are fetched from public CDNs only when needed (ordinary connection metadata such as IP address may be seen by those CDN providers under their own policies):</p>
+    <ul>
+      <li><strong>Google Fonts</strong> (<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>) — typography (DM Sans &amp; Space Grotesk).</li>
+      <li><strong>jsDelivr</strong> (<code>cdn.jsdelivr.net</code>) — <code>jszip@3.10.1</code> (on-demand ZIP archives) and <code>@imgly/background-removal@1.4.5</code> (on-demand AI background remover engine and model).</li>
+      <li><strong>cdnjs</strong> (<code>cdnjs.cloudflare.com</code>) — <code>gif.js@0.2.0</code> (including <code>gif.worker.js</code> for Short Video to GIF) and <code>jspdf@2.5.1</code> (for Image to PDF and Passport Sheet PDF export).</li>
+    </ul>
+    <p>Website: <a href="https://clipforge-tool.netlify.app/">https://clipforge-tool.netlify.app</a></p>
 
     <h2>Your choices &amp; contact</h2>
-    <p>Closing or refreshing the tab immediately clears temporary media data from browser memory. You can also clear cached app files and localStorage preferences at any time via your browser's site settings. For privacy questions, contact <a href="mailto:sachinbossprajapatiyt@gmail.com">sachinbossprajapatiyt@gmail.com</a>.</p>
+    <p>Closing or refreshing the app immediately clears temporary media data from memory. You can also clear cached web files and localStorage preferences at any time via your browser or Android app settings. For privacy questions, contact <a href="mailto:sachinbossprajapatiyt@gmail.com">sachinbossprajapatiyt@gmail.com</a>.</p>
 
     <footer class="site-footer">
       <span>ClipForge · Private Video, Photo, PDF &amp; AI Toolkit</span>

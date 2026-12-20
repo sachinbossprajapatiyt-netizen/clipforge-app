@@ -1,7 +1,7 @@
 {
   "name": "clipforge",
-  "version": "2.0.0",
-  "description": "ClipForge — Private Video, Photo, PDF & AI Toolkit (Android APK via Capacitor)",
+  "version": "3.0.0",
+  "description": "ClipForge — Private, Zero-Ads Video, Photo, PDF & AI Toolkit (Google Play Store / Capacitor)",
   "private": true,
   "scripts": {
     "sync": "cap sync android",
@@ -9,7 +9,10 @@
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
-    "@capacitor/core": "^6.2.0"
+    "@capacitor/app": "^6.0.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.0",
+    "@capacitor/share": "^6.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.2.0"
