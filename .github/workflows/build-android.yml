@@ -1,4 +1,4 @@
-name: Build ClipForge Android (Debug APK & Signed Release AAB)
+name: Build TrimDock Android (Debug APK & Signed Release AAB)
 
 on:
   push:
@@ -61,6 +61,41 @@ jobs:
           if ! grep -q "android.permission.READ_EXTERNAL_STORAGE" "$MANIFEST"; then
             sed -i 's|<application|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <application|' "$MANIFEST"
           fi
+
+      - name: Patch activity_main.xml for system bars and dark background
+        run: |
+          python3 - <<'PY'
+          import os, re
+
+          layout_path = "android/app/src/main/res/layout/activity_main.xml"
+          if not os.path.isfile(layout_path):
+              print(f"{layout_path} not found; skipping patch.")
+          else:
+              with open(layout_path, "r", encoding="utf-8") as f:
+                  xml = f.read()
+
+              pattern = re.compile(r"(<(?:androidx\.coordinatorlayout\.widget\.)?CoordinatorLayout\b[^>]*?)(/?>)", re.DOTALL)
+
+              def patch_tag(match):
+                  open_tag, close_token = match.group(1), match.group(2)
+                  if "android:fitsSystemWindows=" in open_tag:
+                      open_tag = re.sub(r'android:fitsSystemWindows="[^"]*"', 'android:fitsSystemWindows="true"', open_tag)
+                  else:
+                      open_tag += '\n    android:fitsSystemWindows="true"'
+                  if "android:background=" in open_tag:
+                      open_tag = re.sub(r'android:background="[^"]*"', 'android:background="#11111b"', open_tag)
+                  else:
+                      open_tag += '\n    android:background="#11111b"'
+                  return open_tag + close_token
+
+              updated, count = pattern.subn(patch_tag, xml, count=1)
+              if count:
+                  with open(layout_path, "w", encoding="utf-8") as f:
+                      f.write(updated)
+                  print(f"Patched {layout_path} root CoordinatorLayout.")
+              else:
+                  print(f"No CoordinatorLayout root tag found in {layout_path}.")
+          PY
 
       - name: Sync web files and Capacitor plugins into Android project
         run: npx cap sync android
@@ -143,10 +178,10 @@ jobs:
           cd android
           ./gradlew assembleDebug --no-daemon
 
-      - name: Upload ClipForge Debug APK artifact
+      - name: Upload TrimDock Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ClipForge-Debug-APK
+          name: TrimDock-Debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 
@@ -226,6 +261,42 @@ jobs:
           if ! grep -q "android.permission.READ_EXTERNAL_STORAGE" "$MANIFEST"; then
             sed -i 's|<application|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <application|' "$MANIFEST"
           fi
+
+      - name: Patch activity_main.xml for system bars and dark background
+        if: steps.signing.outputs.ready == 'true'
+        run: |
+          python3 - <<'PY'
+          import os, re
+
+          layout_path = "android/app/src/main/res/layout/activity_main.xml"
+          if not os.path.isfile(layout_path):
+              print(f"{layout_path} not found; skipping patch.")
+          else:
+              with open(layout_path, "r", encoding="utf-8") as f:
+                  xml = f.read()
+
+              pattern = re.compile(r"(<(?:androidx\.coordinatorlayout\.widget\.)?CoordinatorLayout\b[^>]*?)(/?>)", re.DOTALL)
+
+              def patch_tag(match):
+                  open_tag, close_token = match.group(1), match.group(2)
+                  if "android:fitsSystemWindows=" in open_tag:
+                      open_tag = re.sub(r'android:fitsSystemWindows="[^"]*"', 'android:fitsSystemWindows="true"', open_tag)
+                  else:
+                      open_tag += '\n    android:fitsSystemWindows="true"'
+                  if "android:background=" in open_tag:
+                      open_tag = re.sub(r'android:background="[^"]*"', 'android:background="#11111b"', open_tag)
+                  else:
+                      open_tag += '\n    android:background="#11111b"'
+                  return open_tag + close_token
+
+              updated, count = pattern.subn(patch_tag, xml, count=1)
+              if count:
+                  with open(layout_path, "w", encoding="utf-8") as f:
+                      f.write(updated)
+                  print(f"Patched {layout_path} root CoordinatorLayout.")
+              else:
+                  print(f"No CoordinatorLayout root tag found in {layout_path}.")
+          PY
 
       - name: Sync web files and Capacitor plugins into Android project
         if: steps.signing.outputs.ready == 'true'
@@ -323,11 +394,11 @@ jobs:
             -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
 
-      - name: Upload ClipForge Release AAB artifact
+      - name: Upload TrimDock Release AAB artifact
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ClipForge-Release-AAB
+          name: TrimDock-Release-AAB
           path: android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
 

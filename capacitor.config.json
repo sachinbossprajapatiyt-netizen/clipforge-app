@@ -1,6 +1,6 @@
 {
-  "appId": "com.clipforge.app",
-  "appName": "ClipForge",
+  "appId": "com.trimdock.app",
+  "appName": "TrimDock",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
@@ -10,5 +10,17 @@
   },
   "server": {
     "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#11111b",
+      "launchShowDuration": 900,
+      "launchAutoHide": true,
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "backgroundColor": "#11111b",
+      "style": "DARK"
+    }
   }
 }

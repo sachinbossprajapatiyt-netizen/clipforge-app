@@ -5,7 +5,7 @@
     ],
     "target": {
       "namespace": "android_app",
-      "package_name": "com.clipforge.videosplitter",
+      "package_name": "com.trimdock.app",
       "sha256_cert_fingerprints": [
         "54:7B:34:1E:FF:98:55:78:41:59:99:FF:77:4D:61:E2:71:67:9A:80:9E:32:72:1B:90:45:84:56:54:60:FB:CA"
       ]

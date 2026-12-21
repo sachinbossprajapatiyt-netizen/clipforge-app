@@ -1,4 +1,4 @@
-const CACHE_NAME = "clipforge-v12-playstore";
+const CACHE_NAME = "trimdock-v2";
 const APP_SHELL = [
   "./",
   "./index.html",

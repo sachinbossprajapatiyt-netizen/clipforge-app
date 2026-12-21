@@ -12,7 +12,7 @@
   const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
   const WARN_VIDEO_BYTES = 100 * 1024 * 1024;
   const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
-  const TOOL_IDS = ["splitter", "trim", "audio", "frames", "resize", "gif", "compress", "convert", "crop", "editor", "pdf", "passport", "background"];
+  const TOOL_IDS = ["splitter", "trim", "audio", "frames", "resize", "gif", "compress", "convert", "crop", "editor", "pdf", "passport", "background", "qr"];
   const IMAGE_PASTE_TARGETS = {
     compress: "compress-file",
     convert: "convert-file",
@@ -90,10 +90,10 @@
   }
 
   function sanitizeFilename(filename) {
-    return String(filename || "clipforge-export")
+    return String(filename || "trimdock-export")
       .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
       .replace(/^\.+/, "")
-      .trim() || "clipforge-export";
+      .trim() || "trimdock-export";
   }
 
   function webDownloadFallback(blob, filename) {
@@ -108,11 +108,113 @@
     return { mode: "web", filename };
   }
 
-  window.ClipForgeSave = async function ClipForgeSave(blob, filename) {
+  // Recent Activity Log (localStorage only, metadata only, max 10 items)
+  const ACTIVITY_KEY = "cf_recent_activity";
+  const ACTIVITY_MAX = 10;
+
+  function loadActivity() {
+    try {
+      const raw = localStorage.getItem(ACTIVITY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, ACTIVITY_MAX) : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function formatActivityTime(ts) {
+    if (!ts) return "";
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return "Just now";
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    try {
+      return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    } catch (_e) {
+      return "";
+    }
+  }
+
+  function renderActivity() {
+    const list = $("activity-list");
+    const empty = $("activity-empty");
+    const clearBtn = $("activity-clear");
+    if (!list || !empty) return;
+    const items = loadActivity();
+    list.replaceChildren();
+    empty.hidden = items.length > 0;
+    if (clearBtn) clearBtn.disabled = items.length === 0;
+    items.forEach((item) => {
+      const li = document.createElement("li");
+      li.className = "activity-item";
+      const main = document.createElement("div");
+      main.className = "activity-main";
+      const toolBadge = document.createElement("span");
+      toolBadge.className = "activity-tool";
+      toolBadge.textContent = item.tool || "TrimDock";
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "activity-name";
+      nameSpan.textContent = item.filename || "export";
+      nameSpan.title = item.filename || "";
+      main.append(toolBadge, nameSpan);
+
+      const meta = document.createElement("div");
+      meta.className = "activity-meta";
+      const sizeLine = document.createElement("div");
+      sizeLine.textContent = item.size || "";
+      if (typeof item.savedPct === "number" && item.savedPct > 0) {
+        const saved = document.createElement("span");
+        saved.className = "activity-saved";
+        saved.textContent = `-${item.savedPct}%`;
+        sizeLine.append(saved);
+      }
+      const timeLine = document.createElement("div");
+      timeLine.textContent = formatActivityTime(item.ts);
+      timeLine.style.marginTop = "2px";
+      meta.append(sizeLine, timeLine);
+
+      li.append(main, meta);
+      list.append(li);
+    });
+  }
+
+  function logActivity(entry) {
+    try {
+      const items = loadActivity();
+      items.unshift({
+        tool: String(entry.tool || "TrimDock").slice(0, 48),
+        filename: String(entry.filename || "export").slice(0, 120),
+        size: String(entry.size || ""),
+        savedPct: typeof entry.savedPct === "number" && Number.isFinite(entry.savedPct) ? Math.round(entry.savedPct) : null,
+        ts: Date.now()
+      });
+      localStorage.setItem(ACTIVITY_KEY, JSON.stringify(items.slice(0, ACTIVITY_MAX)));
+      renderActivity();
+    } catch (_e) {}
+  }
+  window.TrimDockLogActivity = logActivity;
+
+  const activityClearBtn = $("activity-clear");
+  if (activityClearBtn) {
+    activityClearBtn.addEventListener("click", () => {
+      try { localStorage.removeItem(ACTIVITY_KEY); } catch (_e) {}
+      renderActivity();
+    });
+  }
+  renderActivity();
+
+  window.TrimDockSave = async function TrimDockSave(blob, filename, meta) {
     if (!blob || !blob.size) {
       throw new Error("The browser could not create an export. Try a different file or format.");
     }
     const cleanName = sanitizeFilename(filename);
+    const activeTitleEl = $("active-tool-title");
+    const toolLabel = (meta && meta.tool) || (activeTitleEl && !toolStage.hidden ? activeTitleEl.textContent : "") || "TrimDock";
+    const origSize = meta && typeof meta.origSize === "number" ? meta.origSize : 0;
+    const savedPct = origSize > blob.size && origSize > 0 ? Math.round(((origSize - blob.size) / origSize) * 100) : null;
+    const recordExport = () => {
+      logActivity({ tool: toolLabel, filename: cleanName, size: bytes(blob.size), savedPct });
+    };
     const plugins = (window.Capacitor && window.Capacitor.Plugins) || {};
     const Filesystem = plugins.Filesystem;
     const Share = plugins.Share;
@@ -120,11 +222,11 @@
     if (isCapacitorNative() && Filesystem && typeof Filesystem.writeFile === "function") {
       const base64Data = await blobToBase64(blob);
       let savedResult = null;
-      let locationLabel = "Documents/ClipForge";
+      let locationLabel = "Documents/TrimDock";
 
       try {
         savedResult = await Filesystem.writeFile({
-          path: `ClipForge/${cleanName}`,
+          path: `TrimDock/${cleanName}`,
           data: base64Data,
           directory: "DOCUMENTS",
           recursive: true
@@ -154,7 +256,7 @@
           const msg = String((shareError && shareError.message) || shareError || "").toLowerCase();
           if (msg.includes("cancel") || msg.includes("dismiss") || msg.includes("abort")) {
             shared = false;
-          } else if (locationLabel === "Documents/ClipForge") {
+          } else if (locationLabel === "Documents/TrimDock") {
             // Fallback: copy to CACHE so Android FileProvider can expose URI to Share sheet
             try {
               const cacheWrite = await Filesystem.writeFile({
@@ -178,18 +280,21 @@
         }
       }
 
+      recordExport();
       return { mode: "native", uri: savedUri, location: locationLabel, filename: cleanName, shared };
     }
 
-    return webDownloadFallback(blob, cleanName);
+    const webRes = webDownloadFallback(blob, cleanName);
+    recordExport();
+    return webRes;
   };
 
-  async function download(blob, filename) {
-    return window.ClipForgeSave(blob, filename);
+  async function download(blob, filename, meta) {
+    return window.TrimDockSave(blob, filename, meta);
   }
 
   function safeName(file, suffix, extension) {
-    const base = (file && file.name ? file.name : "clipforge").replace(/\.[^.]+$/, "").replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-");
+    const base = (file && file.name ? file.name : "trimdock").replace(/\.[^.]+$/, "").replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-");
     return `${base}-${suffix}.${extension}`;
   }
 
@@ -495,7 +600,7 @@
     lobbyNodes.forEach((node) => { node.hidden = true; });
     document.querySelectorAll(".tool-panel").forEach((node) => { node.hidden = node !== panel; });
     toolStage.hidden = false;
-    $("active-tool-title").textContent = panel.dataset.title || "ClipForge Tool";
+    $("active-tool-title").textContent = panel.dataset.title || "TrimDock Tool";
     if (updateHash && location.hash !== `#${name}`) {
       history.replaceState(null, "", `#${name}`);
     }
@@ -721,7 +826,7 @@
       await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", () => typeof window.JSZip === "function");
       const zip = new window.JSZip();
       frameBlobs.forEach(({ blob, filename }) => zip.file(filename, blob));
-      await download(await zip.generateAsync({ type: "blob", compression: "STORE" }), "clipforge-frames.zip");
+      await download(await zip.generateAsync({ type: "blob", compression: "STORE" }), "trimdock-frames.zip");
       status("frame-status", `Downloaded ${frameBlobs.length} frame${frameBlobs.length === 1 ? "" : "s"} in a ZIP.`);
     } catch (error) {
       status("frame-status", error.message || "Could not create the ZIP archive.", true);
@@ -862,12 +967,30 @@
     savePref("compress_quality", $("compress-quality").value);
   });
   $("compress-format").addEventListener("change", () => savePref("compress_format", $("compress-format").value));
+  const clearExamChips = () => document.querySelectorAll(".exam-chip").forEach((c) => c.classList.remove("active"));
+  document.querySelectorAll(".exam-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      clearExamChips();
+      document.querySelectorAll(".kb-chip").forEach((c) => c.classList.remove("active"));
+      const kb = chip.dataset.examKb || "";
+      const label = chip.dataset.examLabel || "Exam preset";
+      $("compress-target").value = kb;
+      chip.classList.add("active");
+      document.querySelectorAll(`.kb-chip[data-kb="${kb}"]`).forEach((c) => c.classList.add("active"));
+      status("compress-status", `Preset applied: ${label} → target set to ${kb} KB.`);
+    });
+  });
   document.querySelectorAll(".kb-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
+      clearExamChips();
       document.querySelectorAll(".kb-chip").forEach((c) => c.classList.remove("active"));
       $("compress-target").value = chip.dataset.kb;
       if (chip.dataset.kb) chip.classList.add("active");
     });
+  });
+  $("compress-target").addEventListener("input", () => {
+    clearExamChips();
+    document.querySelectorAll(".kb-chip").forEach((c) => c.classList.remove("active"));
   });
   $("compress-file").addEventListener("change", () => {
     const files = $("compress-file").files;
@@ -932,21 +1055,23 @@
         $("compress-before-img").src = res.originalUrl;
         $("compress-after-img").src = afterUrl;
         $("compress-compare-box").hidden = false;
-        await download(res.blob, safeName(files[0], targetKb ? `${targetKb}kb` : "compressed", res.ext));
+        await download(res.blob, safeName(files[0], targetKb ? `${targetKb}kb` : "compressed", res.ext), { tool: "Photo Compressor", origSize: files[0].size });
         const targetMsg = targetKb ? ` · target ${targetKb} KB ${res.blob.size <= targetKb * 1024 ? "met ✓" : "(closest possible)"}` : "";
         status("compress-status", `${bytes(files[0].size)} → ${bytes(res.blob.size)} at ${res.usedQuality}% quality${targetMsg}.`);
       } else {
         status("compress-status", "Loading ZIP support…");
         await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", () => typeof window.JSZip === "function");
         const zip = new window.JSZip();
+        let totalOrig = 0;
         for (let i = 0; i < files.length; i += 1) {
+          totalOrig += files[i].size;
           status("compress-status", `Compressing ${i + 1} of ${files.length}…`);
           const res = await compressOneFile(files[i], quality, mimeType, targetKb);
           zip.file(safeName(files[i], targetKb ? `${targetKb}kb` : "compressed", res.ext), res.blob);
           revokeUrl(res.originalUrl);
         }
-        await download(await zip.generateAsync({ type: "blob", compression: "STORE" }), "clipforge-compressed.zip");
-        status("compress-status", `Compressed ${files.length} photos into clipforge-compressed.zip.`);
+        await download(await zip.generateAsync({ type: "blob", compression: "STORE" }), "trimdock-compressed.zip", { tool: "Photo Compressor", origSize: totalOrig });
+        status("compress-status", `Compressed ${files.length} photos into trimdock-compressed.zip.`);
       }
     } catch (error) {
       status("compress-status", error.message || "Could not compress this image.", true);
@@ -997,7 +1122,7 @@
           const blob = await convertOne(files[i]);
           zip.file(safeName(files[i], "converted", ext), blob);
         }
-        await download(await zip.generateAsync({ type: "blob", compression: "STORE" }), `clipforge-converted-${ext}.zip`);
+        await download(await zip.generateAsync({ type: "blob", compression: "STORE" }), `trimdock-converted-${ext}.zip`);
         status("convert-status", `Converted ${files.length} photos to ${ext.toUpperCase()} (ZIP).`);
       }
     } catch (error) {
@@ -1290,7 +1415,7 @@
         status("pdf-status", `Adding image ${i + 1} of ${pdfItems.length}…`);
       }
       const blob = pdf.output("blob");
-      await download(blob, "clipforge-images.pdf");
+      await download(blob, "trimdock-images.pdf");
       status("pdf-status", `PDF created with ${pdfItems.length} image(s) · ${bytes(blob.size)}.`);
     } catch (error) {
       status("pdf-status", error.message || "Could not create the PDF.", true);
@@ -1576,6 +1701,454 @@
       status("bg-status", error.message || "Could not export this image.", true);
     }
   });
+
+  // 14. Offline QR Code Maker (Self-contained ISO/IEC 18004 V1-V10 Level M Byte Mode)
+  (() => {
+    const GF_EXP = new Uint8Array(512);
+    const GF_LOG = new Uint8Array(256);
+    {
+      let x = 1;
+      for (let i = 0; i < 255; i += 1) {
+        GF_EXP[i] = x;
+        GF_LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i += 1) GF_EXP[i] = GF_EXP[i - 255];
+    }
+    const gfMul = (a, b) => (a === 0 || b === 0 ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]]);
+
+    function rsGenerator(degree) {
+      let poly = [1];
+      for (let i = 0; i < degree; i += 1) {
+        const next = new Array(poly.length + 1).fill(0);
+        const factor = GF_EXP[i];
+        for (let j = 0; j < poly.length; j += 1) {
+          next[j] ^= poly[j];
+          next[j + 1] ^= gfMul(poly[j], factor);
+        }
+        poly = next;
+      }
+      return poly;
+    }
+
+    function rsEncode(data, ecCount) {
+      const gen = rsGenerator(ecCount);
+      const rem = new Uint8Array(data.length + ecCount);
+      rem.set(data, 0);
+      for (let i = 0; i < data.length; i += 1) {
+        const coef = rem[i];
+        if (coef === 0) continue;
+        for (let j = 0; j < gen.length; j += 1) {
+          rem[i + j] ^= gfMul(gen[j], coef);
+        }
+      }
+      return rem.slice(data.length);
+    }
+
+    // Version 1..10 Error Correction Level M block tables:
+    // [totalDataBytes, ecPerBlock, g1Blocks, g1DataBytes, g2Blocks, g2DataBytes, alignCenters]
+    const QR_V_TABLE = [
+      null,
+      [16, 10, 1, 16, 0, 0, []],
+      [28, 16, 1, 28, 0, 0, [6, 18]],
+      [44, 26, 1, 44, 0, 0, [6, 22]],
+      [64, 18, 2, 32, 0, 0, [6, 26]],
+      [86, 24, 2, 43, 0, 0, [6, 30]],
+      [108, 16, 4, 27, 0, 0, [6, 34]],
+      [124, 18, 4, 31, 0, 0, [6, 22, 38]],
+      [154, 22, 2, 38, 2, 39, [6, 24, 42]],
+      [182, 22, 3, 36, 2, 37, [6, 26, 46]],
+      [216, 26, 4, 43, 1, 44, [6, 28, 50]]
+    ];
+
+    function bchFormatInfo(mask) {
+      // ECC Level M = 00
+      const data = mask & 7;
+      let val = data << 10;
+      for (let i = 14; i >= 10; i -= 1) {
+        if ((val >>> i) & 1) val ^= 0x537 << (i - 10);
+      }
+      return (((data << 10) | val) ^ 0x5412) & 0x7fff;
+    }
+
+    function bchVersionInfo(ver) {
+      let val = ver << 12;
+      for (let i = 17; i >= 12; i -= 1) {
+        if ((val >>> i) & 1) val ^= 0x1f25 << (i - 12);
+      }
+      return ((ver << 12) | val) & 0x3ffff;
+    }
+
+    function maskFn(mask, r, c) {
+      if (mask === 0) return (r + c) % 2 === 0;
+      if (mask === 1) return r % 2 === 0;
+      if (mask === 2) return c % 3 === 0;
+      if (mask === 3) return (r + c) % 3 === 0;
+      if (mask === 4) return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+      if (mask === 5) return ((r * c) % 2) + ((r * c) % 3) === 0;
+      if (mask === 6) return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+      return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+    }
+
+    function penaltyScore(grid, n) {
+      let score = 0;
+      // Rule 1: runs of 5+
+      for (let r = 0; r < n; r += 1) {
+        let run = 1;
+        for (let c = 1; c < n; c += 1) {
+          if (grid[r][c] === grid[r][c - 1]) {
+            run += 1;
+            if (run === 5) score += 3;
+            else if (run > 5) score += 1;
+          } else run = 1;
+        }
+      }
+      for (let c = 0; c < n; c += 1) {
+        let run = 1;
+        for (let r = 1; r < n; r += 1) {
+          if (grid[r][c] === grid[r - 1][c]) {
+            run += 1;
+            if (run === 5) score += 3;
+            else if (run > 5) score += 1;
+          } else run = 1;
+        }
+      }
+      // Rule 2: 2x2 blocks
+      for (let r = 0; r < n - 1; r += 1) {
+        for (let c = 0; c < n - 1; c += 1) {
+          const v = grid[r][c];
+          if (v === grid[r][c + 1] && v === grid[r + 1][c] && v === grid[r + 1][c + 1]) score += 3;
+        }
+      }
+      // Rule 4: dark ratio
+      let dark = 0;
+      for (let r = 0; r < n; r += 1) for (let c = 0; c < n; c += 1) if (grid[r][c]) dark += 1;
+      const pct = (dark * 100) / (n * n);
+      score += Math.floor(Math.abs(pct - 50) / 5) * 10;
+      return score;
+    }
+
+    function encodeQRMatrix(text) {
+      const encoder = new TextEncoder();
+      const utf8 = encoder.encode(text);
+      let ver = 0;
+      for (let v = 1; v <= 10; v += 1) {
+        const countBits = v <= 9 ? 8 : 16;
+        const maxBits = QR_V_TABLE[v][0] * 8;
+        if (4 + countBits + utf8.length * 8 <= maxBits) {
+          ver = v;
+          break;
+        }
+      }
+      if (!ver) throw new Error("Text is too long for offline QR generation (max ~210 UTF-8 bytes).");
+
+      const [totalData, ecPerBlock, g1Blocks, g1Data, g2Blocks, g2Data, align] = QR_V_TABLE[ver];
+      const countBits = ver <= 9 ? 8 : 16;
+      const bits = [];
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i -= 1) bits.push((val >>> i) & 1);
+      };
+      pushBits(0b0100, 4); // Byte mode
+      pushBits(utf8.length, countBits);
+      for (let i = 0; i < utf8.length; i += 1) pushBits(utf8[i], 8);
+      const maxBits = totalData * 8;
+      const term = Math.min(4, maxBits - bits.length);
+      for (let i = 0; i < term; i += 1) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      const dataBytes = new Uint8Array(totalData);
+      for (let i = 0; i < bits.length / 8; i += 1) {
+        let b = 0;
+        for (let j = 0; j < 8; j += 1) b = (b << 1) | bits[i * 8 + j];
+        dataBytes[i] = b;
+      }
+      let padIdx = 0;
+      for (let i = bits.length / 8; i < totalData; i += 1) {
+        dataBytes[i] = padIdx % 2 === 0 ? 0xec : 0x11;
+        padIdx += 1;
+      }
+
+      // Split into blocks and compute RS EC codewords
+      const dataBlocks = [];
+      const ecBlocks = [];
+      let offset = 0;
+      for (let b = 0; b < g1Blocks; b += 1) {
+        const blk = dataBytes.slice(offset, offset + g1Data);
+        offset += g1Data;
+        dataBlocks.push(blk);
+        ecBlocks.push(rsEncode(blk, ecPerBlock));
+      }
+      for (let b = 0; b < g2Blocks; b += 1) {
+        const blk = dataBytes.slice(offset, offset + g2Data);
+        offset += g2Data;
+        dataBlocks.push(blk);
+        ecBlocks.push(rsEncode(blk, ecPerBlock));
+      }
+
+      // Interleave codewords
+      const stream = [];
+      const maxDataLen = Math.max(g1Data, g2Data);
+      for (let i = 0; i < maxDataLen; i += 1) {
+        for (let b = 0; b < dataBlocks.length; b += 1) {
+          if (i < dataBlocks[b].length) stream.push(dataBlocks[b][i]);
+        }
+      }
+      for (let i = 0; i < ecPerBlock; i += 1) {
+        for (let b = 0; b < ecBlocks.length; b += 1) stream.push(ecBlocks[b][i]);
+      }
+
+      const n = ver * 4 + 17;
+      const base = Array.from({ length: n }, () => new Array(n).fill(null));
+      const reserved = Array.from({ length: n }, () => new Array(n).fill(false));
+
+      const setMod = (r, c, v, isRes = true) => {
+        if (r < 0 || r >= n || c < 0 || c >= n) return;
+        base[r][c] = v ? 1 : 0;
+        if (isRes) reserved[r][c] = true;
+      };
+
+      const drawFinder = (top, left) => {
+        for (let dr = -1; dr <= 7; dr += 1) {
+          for (let dc = -1; dc <= 7; dc += 1) {
+            const rr = top + dr;
+            const cc = left + dc;
+            if (rr < 0 || rr >= n || cc < 0 || cc >= n) continue;
+            const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+            const dark = inOuter && (
+              dr === 0 || dr === 6 || dc === 0 || dc === 6 ||
+              (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)
+            );
+            setMod(rr, cc, dark, true);
+          }
+        }
+      };
+
+      drawFinder(0, 0);
+      drawFinder(0, n - 7);
+      drawFinder(n - 7, 0);
+
+      for (let i = 8; i < n - 8; i += 1) {
+        setMod(6, i, i % 2 === 0, true);
+        setMod(i, 6, i % 2 === 0, true);
+      }
+
+      // Alignment patterns
+      if (align.length) {
+        for (let i = 0; i < align.length; i += 1) {
+          for (let j = 0; j < align.length; j += 1) {
+            const ar = align[i];
+            const ac = align[j];
+            if (reserved[ar][ac]) continue;
+            for (let dr = -2; dr <= 2; dr += 1) {
+              for (let dc = -2; dc <= 2; dc += 1) {
+                const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+                setMod(ar + dr, ac + dc, dark, true);
+              }
+            }
+          }
+        }
+      }
+
+      // Dark module & reserve format info areas
+      setMod(n - 8, 8, 1, true);
+      for (let i = 0; i <= 8; i += 1) {
+        if (!reserved[8][i]) reserved[8][i] = true;
+        if (!reserved[i][8]) reserved[i][8] = true;
+      }
+      for (let i = n - 8; i < n; i += 1) {
+        if (!reserved[8][i]) reserved[8][i] = true;
+        if (!reserved[i][8]) reserved[i][8] = true;
+      }
+
+      // Version info (V7-V10)
+      if (ver >= 7) {
+        const vi = bchVersionInfo(ver);
+        for (let i = 0; i < 18; i += 1) {
+          const bit = (vi >>> i) & 1;
+          const a = Math.floor(i / 3);
+          const b = n - 11 + (i % 3);
+          setMod(b, a, bit, true);
+          setMod(a, b, bit, true);
+        }
+      }
+
+      // Place data bits in zig-zag
+      const bitStream = [];
+      for (let i = 0; i < stream.length; i += 1) {
+        for (let b = 7; b >= 0; b -= 1) bitStream.push((stream[i] >>> b) & 1);
+      }
+      let bi = 0;
+      let upward = true;
+      for (let col = n - 1; col > 0; col -= 2) {
+        if (col === 6) col -= 1;
+        for (let step = 0; step < n; step += 1) {
+          const r = upward ? n - 1 - step : step;
+          for (let d = 0; d < 2; d += 1) {
+            const c = col - d;
+            if (reserved[r][c]) continue;
+            base[r][c] = bi < bitStream.length ? bitStream[bi] : 0;
+            bi += 1;
+          }
+        }
+        upward = !upward;
+      }
+
+      // Evaluate all 8 masks and choose lowest penalty
+      let bestGrid = null;
+      let bestScore = Infinity;
+      for (let mask = 0; mask < 8; mask += 1) {
+        const g = base.map((row) => row.slice());
+        for (let r = 0; r < n; r += 1) {
+          for (let c = 0; c < n; c += 1) {
+            if (!reserved[r][c] && maskFn(mask, r, c)) g[r][c] ^= 1;
+          }
+        }
+        const fmt = bchFormatInfo(mask);
+        const fBit = (k) => (fmt >>> k) & 1;
+        // Top-left copy
+        for (let i = 0; i <= 5; i += 1) g[8][i] = fBit(14 - i);
+        g[8][7] = fBit(8);
+        g[8][8] = fBit(7);
+        g[7][8] = fBit(6);
+        for (let i = 0; i <= 5; i += 1) g[5 - i][8] = fBit(5 - i);
+        // Bottom-left & top-right copy
+        for (let i = 0; i < 7; i += 1) g[n - 1 - i][8] = fBit(14 - i);
+        for (let i = 0; i < 8; i += 1) g[8][n - 8 + i] = fBit(7 - i);
+
+        const s = penaltyScore(g, n);
+        if (s < bestScore) {
+          bestScore = s;
+          bestGrid = g;
+        }
+      }
+      return bestGrid;
+    }
+
+    const qrMode = $("qr-mode");
+    if (!qrMode) return;
+    let lastQrPayload = "";
+    let lastQrBlob = null;
+
+    function syncQrFields() {
+      const m = qrMode.value;
+      $("qr-url-field").hidden = m !== "url";
+      $("qr-upi-field").hidden = m !== "upi";
+      $("qr-wa-field").hidden = m !== "whatsapp";
+      $("qr-text-field").hidden = m !== "text";
+    }
+    qrMode.addEventListener("change", syncQrFields);
+    syncQrFields();
+
+    $("qr-fg").addEventListener("input", () => {
+      $("qr-fg-hex").textContent = $("qr-fg").value;
+    });
+
+    function buildQrPayload() {
+      const m = qrMode.value;
+      if (m === "url") {
+        let u = ($("qr-url").value || "").trim();
+        if (!u) throw new Error("Enter a website URL.");
+        if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
+        return u;
+      }
+      if (m === "upi") {
+        const pa = ($("qr-upi-id").value || "").trim();
+        if (!pa || !pa.includes("@")) throw new Error("Enter a valid UPI ID (e.g. name@okaxis).");
+        const pn = ($("qr-upi-name").value || "").trim();
+        const am = ($("qr-upi-amount").value || "").trim();
+        let uri = `upi://pay?pa=${encodeURIComponent(pa)}&cu=INR`;
+        if (pn) uri += `&pn=${encodeURIComponent(pn)}`;
+        if (am && Number(am) > 0) uri += `&am=${encodeURIComponent(am)}`;
+        return uri;
+      }
+      if (m === "whatsapp") {
+        const phone = ($("qr-wa-phone").value || "").replace(/[^\d]/g, "");
+        if (phone.length < 7) throw new Error("Enter a valid WhatsApp number with country code.");
+        const txt = ($("qr-wa-text").value || "").trim();
+        return `https://wa.me/${phone}${txt ? `?text=${encodeURIComponent(txt)}` : ""}`;
+      }
+      const txt = ($("qr-text").value || "").trim();
+      if (!txt) throw new Error("Enter text to encode.");
+      return txt;
+    }
+
+    async function generateQr() {
+      try {
+        const payload = buildQrPayload();
+        const matrix = encodeQRMatrix(payload);
+        const n = matrix.length;
+        const quiet = 4;
+        const total = n + quiet * 2;
+        const scale = Math.max(8, Math.floor(600 / total));
+        const size = total * scale;
+        const canvas = $("qr-canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = $("qr-fg").value || "#11111b";
+        for (let r = 0; r < n; r += 1) {
+          for (let c = 0; c < n; c += 1) {
+            if (matrix[r][c]) {
+              ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+            }
+          }
+        }
+        lastQrPayload = payload;
+        lastQrBlob = await canvasBlob(canvas, "image/png");
+        $("qr-preview-wrap").hidden = false;
+        $("qr-payload").textContent = payload;
+        $("qr-payload").hidden = false;
+        $("qr-download").disabled = false;
+        $("qr-copy-img").disabled = false;
+        $("qr-copy-text").disabled = false;
+        status("qr-status", `QR code ready (${size}×${size} px PNG · 100% offline).`);
+      } catch (error) {
+        status("qr-status", error.message || "Could not generate QR code.", true);
+      }
+    }
+
+    $("qr-generate").addEventListener("click", generateQr);
+    $("qr-download").addEventListener("click", async () => {
+      if (!lastQrBlob) return;
+      try {
+        const filename = `trimdock-qr-${qrMode.value}.png`;
+        await download(lastQrBlob, filename, { tool: "QR Code Maker" });
+        status("qr-status", `Saved ${filename} (${bytes(lastQrBlob.size)}).`);
+      } catch (error) {
+        status("qr-status", error.message || "Could not save QR PNG.", true);
+      }
+    });
+    $("qr-copy-img").addEventListener("click", async () => {
+      if (!lastQrBlob) return;
+      try {
+        if (navigator.clipboard && typeof window.ClipboardItem === "function") {
+          await navigator.clipboard.write([new window.ClipboardItem({ "image/png": lastQrBlob })]);
+          status("qr-status", "QR PNG copied to clipboard!");
+          return;
+        }
+        throw new Error("Clipboard image API unavailable");
+      } catch (_e) {
+        try {
+          await navigator.clipboard.writeText(lastQrPayload);
+          status("qr-status", "Image copy unavailable on this browser; copied QR text instead.");
+        } catch (_e2) {
+          status("qr-status", "Use Download PNG to save your QR code.", true);
+        }
+      }
+    });
+    $("qr-copy-text").addEventListener("click", async () => {
+      if (!lastQrPayload) return;
+      try {
+        await navigator.clipboard.writeText(lastQrPayload);
+        status("qr-status", "Encoded text/link copied!");
+      } catch (_e) {
+        status("qr-status", "Could not copy text automatically.", true);
+      }
+    });
+  })();
 
   window.addEventListener("beforeunload", () => {
     activeUrls.forEach((url) => URL.revokeObjectURL(url));

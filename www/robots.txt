@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://clipforge-tool.netlify.app/sitemap.xml
+Sitemap: https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/sitemap.xml

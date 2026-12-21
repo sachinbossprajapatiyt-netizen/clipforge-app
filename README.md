@@ -1,10 +1,10 @@
-# ClipForge v3.0.0
+# TrimDock v3.1.0
 
-**Private, zero-ads Video, Photo, PDF & AI Toolkit** — built as a static web app ([clipforge-tool.netlify.app](https://clipforge-tool.netlify.app/)) and packaged for Android / Google Play Store via Capacitor 6 (`com.clipforge.app`).
+**Private, zero-ads Video, Photo, PDF & AI Toolkit** — built as a static web app ([GitHub Pages](https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/)) and packaged for Android / Google Play Store via Capacitor 6 (`com.trimdock.app`).
 
-All media editing runs locally on your device. No videos, photos, PDFs, or exports are uploaded to ClipForge servers.
+All media editing runs locally on your device. No videos, photos, PDFs, or exports are uploaded to TrimDock servers.
 
-## Features (13 Local Tools)
+## Features (14 Local Tools)
 
 ### Video Tools
 - **Video Splitter** — split into 15s, 30s, 60s, or custom-length clips with optional ZIP export.
@@ -22,23 +22,25 @@ All media editing runs locally on your device. No videos, photos, PDFs, or expor
 - **Image to PDF** — A4/Letter/Fit pages, orientation, margins, and image reordering.
 - **Passport / ID Photo Sheet Maker** — A4 or 4×6 sheets with 6, 8, or 12 copies and PNG/PDF export.
 
-### AI Tools
+### AI & Utility Tools
 - **Background Remover & Changer** — client-side `@imgly/background-removal` with live before/after slider and transparent/solid/gradient/custom-image backgrounds (first use downloads the model over the internet).
+- **QR Code Maker (Offline)** — generate custom QR codes locally for URLs, text, Wi-Fi, UPI, WhatsApp, and email with PNG download and clipboard copy (no internet required).
 
-## v3.0.0 Google Play Store Highlights
+## v3.1.0 Google Play Store Highlights
 - **Zero ads & zero tracking**: all ad scripts and ad slots removed from HTML, CSS, JS, Privacy Policy, and Terms of Use.
 - **Native Capacitor integration**:
-  - `@capacitor/filesystem` + `@capacitor/share` wired through `window.ClipForgeSave` (saves to `Documents/ClipForge`, falls back to app cache if needed, opens native Share sheet, and falls back to browser download on web).
+  - `@capacitor/filesystem` + `@capacitor/share` wired through `window.TrimDockSave` (saves to `Documents/TrimDock`, falls back to app cache if needed, opens native Share sheet, and falls back to browser download on web).
   - `@capacitor/app` hardware `backButton` listener (closes active tool back to lobby; exits app from lobby).
+  - `@capacitor/haptics` native light impact feedback wired into `playTapSound()` (falls back to `navigator.vibrate(12)` on web).
 - **Memory & network safety**:
   - **150 MB** hard video cap with a **100 MB** large-file warning across Video Splitter and video tools.
   - Offline detection and timeout guards for `loadScript()`, `loadJSZip()`, `gif.worker.js`, and AI background removal.
 - **Service Worker (`www/sw.js`)**:
-  - Network-first caching (`clipforge-v12-playstore`) on web.
+  - Network-first caching (`trimdock-v2`) on web.
   - Automatically disabled and unregistered inside Capacitor native Android WebView.
 - **Android config (`capacitor.config.json`)**:
-  - `appId`: `com.clipforge.app`
-  - `appName`: `ClipForge`
+  - `appId`: `com.trimdock.app`
+  - `appName`: `TrimDock`
   - `android.webContentsDebuggingEnabled`: `false`
 
 ## External CDNs (On-Demand)
@@ -60,15 +62,15 @@ npx cap sync android
 Uses Node.js 22, `actions/setup-java@v5` (Temurin Java 21), Pillow for density-wise & adaptive launcher icons, and Android API 35 (`minSdkVersion 24`, `compileSdkVersion 35`, `targetSdkVersion 35`).
 
 Jobs:
-1. **`build-debug-apk`** — builds and uploads `ClipForge-Debug-APK` (`app-debug.apk`).
-2. **`build-signed-release-aab`** — builds and uploads `ClipForge-Release-AAB` (`app-release.aab`) when all four GitHub Actions secrets are configured:
+1. **`build-debug-apk`** — builds and uploads `TrimDock-Debug-APK` (`app-debug.apk`).
+2. **`build-signed-release-aab`** — builds and uploads `TrimDock-Release-AAB` (`app-release.aab`) when all four GitHub Actions secrets are configured:
    - `ANDROID_KEYSTORE_BASE64`
    - `ANDROID_STORE_PASSWORD`
    - `ANDROID_KEY_ALIAS`
    - `ANDROID_KEY_PASSWORD`
 
 ## Links & Contact
-- Live web app: [https://clipforge-tool.netlify.app](https://clipforge-tool.netlify.app/)
+- Live web app: [https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/](https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/)
 - Privacy Policy: [www/privacy.html](www/privacy.html)
 - Terms of Use: [www/terms.html](www/terms.html)
 - Contact: [sachinbossprajapatiyt@gmail.com](mailto:sachinbossprajapatiyt@gmail.com)
