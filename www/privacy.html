@@ -40,7 +40,10 @@
     h2 { margin: 24px 0 8px; font-family: "Space Grotesk", "Segoe UI", sans-serif; font-size: 17px; }
     p, li { color: #c4c2d0; font-size: 14px; line-height: 1.75; }
     ul { padding-left: 20px; }
-    .back { display: inline-block; margin-bottom: 24px; text-decoration: none; font-size: 13px; font-weight: 500; }
+    .doc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+    .brand-header { display: inline-flex; align-items: center; gap: 8px; font-family: "Space Grotesk", "Segoe UI", sans-serif; font-size: 16px; font-weight: 700; letter-spacing: -.4px; color: #f5f4fb; }
+    .brand-header span { color: #bd9cff; }
+    .back { display: inline-block; text-decoration: none; font-size: 13px; font-weight: 500; }
     .back:hover { text-decoration: underline; }
     .site-footer {
       margin-top: 34px;
@@ -65,7 +68,10 @@
 </head>
 <body>
   <main>
-    <a class="back" href="index.html">← Back to TrimDock</a>
+    <div class="doc-top">
+      <span class="brand-header">Trim<span>Dock</span></span>
+      <a class="back" href="index.html">← Back to TrimDock</a>
+    </div>
     <h1>Your files stay yours.</h1>
     <p class="updated-badge">Last Updated: December 20, 2026</p>
     <p class="intro">TrimDock's Video, Photo, PDF and AI Toolkit processes your selected media locally on your device instead of uploading it to a TrimDock server.</p>
@@ -79,12 +85,15 @@
     <h2>Photo &amp; PDF tools covered</h2>
     <p>TrimDock's photo and PDF tools run entirely in your browser: Photo Compressor (quality slider, exact KB target presets, output format selector, before/after comparison slider, and batch ZIP export), Photo Format Converter (single or batch JPG/PNG/WEBP conversion with ZIP export), Social &amp; DP Cropper (9:16, 16:9, 1:1, 4:5 presets with zoom/offset preview and Reels/Shorts safe-zone guide), Thumbnail &amp; Watermark Editor (outlined text, background pill, font size, position, opacity, and optional logo/watermark), Image to PDF (page size, orientation, margins, and image reordering via jsPDF), and Passport / ID Photo Sheet Maker (A4 or 4×6 sheets with 6, 8, or 12 copies and PNG/PDF export). All processing is local; no image files leave your device.</p>
 
-    <h2>AI Background Remover &amp; Offline QR Code Maker</h2>
+    <h2>AI Background Remover &amp; Changer</h2>
     <p>The AI background remover runs client-side in your browser using the @imgly/background-removal engine. The AI engine and model files are downloaded from a CDN to your browser only when you open this tool for the first time; after download, segmentation runs locally and your photo is not uploaded to TrimDock servers. You can compare before/after live and export the result as a transparent PNG or replace the background with a solid color, gradient, or custom uploaded image. First use requires an internet connection and a supported device.</p>
-    <p>The <strong>Offline QR Code Maker</strong> (Tool #14) generates QR codes for URLs, plain text, Wi-Fi, WhatsApp, email, and other links 100% locally on your device with zero network requests and zero data leaving your browser.</p>
 
-    <h2>Temporary browser memory &amp; local preferences</h2>
-    <p>Selected media, preview clips, snapshots, and optional ZIP archives are created locally in temporary browser memory for your active session only. TrimDock stores only simple tool preferences (such as your last selected format, quality slider, or preset) in your browser's localStorage so your setup stays convenient. TrimDock has no user accounts, cloud storage, or server-side file history.</p>
+    <h2>Local Storage &amp; Recent Activity</h2>
+    <p>TrimDock stores simple tool preferences in your browser's <code>localStorage</code>, including your last selected format, quality slider setting, and preset. Additionally, a local log of the last 10 completed actions is maintained in a "Recent Activity" section for your convenience. No media files, photos, or videos are stored or sent to any server.</p>
+    <p>You can clear this history at any time using the "Clear" button or by clearing your browser/app data.</p>
+
+    <h2>Offline QR Code Maker</h2>
+    <p>QR code generation runs 100% locally in your browser with zero network requests made for QR generation and zero data leaving your device. (Standard web fonts and optional helper libraries for other tools may still load from the third-party CDNs listed below.)</p>
 
     <h2>Zero ads &amp; zero tracking</h2>
     <p>TrimDock contains <strong>zero advertisements</strong>, no third-party ad networks, no ad SDKs, no analytics trackers, and no cross-site cookies. We do not sell, rent, or share user data.</p>
@@ -101,8 +110,22 @@
     </ul>
     <p>Website: <a href="https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/">https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/</a></p>
 
+    <h2>Third-Party Services &amp; CDN Privacy Policies</h2>
+    <p>The following public CDNs are used to load optional assets and libraries. These CDNs may receive standard connection metadata (such as IP address) under their own privacy policies:</p>
+    <ul>
+      <li><strong>Google Fonts</strong>: <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a></li>
+      <li><strong>jsDelivr</strong>: <a href="https://www.jsdelivr.com/terms/privacy-policy">https://www.jsdelivr.com/terms/privacy-policy</a></li>
+      <li><strong>cdnjs / Cloudflare</strong>: <a href="https://www.cloudflare.com/privacypolicy/">https://www.cloudflare.com/privacypolicy/</a></li>
+    </ul>
+
+    <h2>Children's Privacy (Under 13)</h2>
+    <p>TrimDock does not knowingly collect personal data from children under 13 years of age. The app has no user accounts, no cloud storage, and no analytics. If you are under 13, please do not use the app without parental supervision.</p>
+
+    <h2>Policy Updates</h2>
+    <p>TrimDock may update this Privacy Policy from time to time. When we do, we will publish the updated version on this page and update the "Last Updated" date at the top. We encourage you to review this page periodically for any changes.</p>
+
     <h2>Your choices &amp; contact</h2>
-    <p>Closing or refreshing the app immediately clears temporary media data from memory. You can also clear cached web files and localStorage preferences at any time via your browser or Android app settings. For privacy questions, contact <a href="mailto:sachinbossprajapatiyt@gmail.com">sachinbossprajapatiyt@gmail.com</a>.</p>
+    <p>Closing or refreshing the app immediately clears temporary media data from memory. You can also clear cached web files and localStorage preferences at any time via your browser/app data. For privacy questions, contact <a href="mailto:sachinbossprajapatiyt@gmail.com">sachinbossprajapatiyt@gmail.com</a>.</p>
 
     <footer class="site-footer">
       <span>TrimDock · Private Video, Photo, PDF &amp; AI Toolkit</span>
