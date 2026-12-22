@@ -465,7 +465,7 @@
     .tool-stage { margin-top: 18px; }
     .tool-stage-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
     .tool-stage .tool-panel > h2 { display: none; }
-    .tool-duo-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 22px 0 26px; align-items: stretch; }
+    .tool-duo-row { display: grid; grid-template-columns: 1fr; /* restore repeat(2, minmax(0, 1fr)) when #ai-tools is re-enabled in v3.4 */ gap: 18px; margin: 22px 0 26px; align-items: stretch; }
     .tool-duo-row .tool-group { margin: 0; display: flex; flex-direction: column; }
     .tool-duo-row .tool-grid { grid-template-columns: 1fr; flex: 1; }
     @media (max-width: 760px) { .tool-duo-row { grid-template-columns: 1fr; gap: 22px; } }
@@ -801,7 +801,7 @@
         bottom: max(10px, env(safe-area-inset-bottom));
         z-index: 40;
         display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr)); /* restore repeat(5, ...) when AI tab is re-enabled in v3.4 */
         gap: 6px;
         max-width: 440px;
         margin: 0 auto;
@@ -889,7 +889,7 @@
       <a href="#lobby">Home</a>
       <a href="#video-tools">Video</a>
       <a href="#photo-tools">Photo &amp; PDF</a>
-      <a href="#ai-tools">AI</a>
+      <a href="#ai-tools" hidden>AI</a>
       <a href="#utility-tools">Utilities</a>
     </nav>
     <div class="top-right">
@@ -985,7 +985,7 @@
     </section>
 
     <div class="tool-duo-row">
-      <section class="tool-group" id="ai-tools" aria-labelledby="ai-tools-heading">
+      <section class="tool-group" id="ai-tools" aria-labelledby="ai-tools-heading" hidden>
         <div class="tool-group-heading"><div><h2 id="ai-tools-heading">AI Tools <span class="ai-badge">AI</span></h2><p>Optional AI runs in your browser; model download needs an internet connection.</p></div></div>
         <div class="tool-grid">
           <button class="tool-launch" type="button" data-tool="background">
@@ -1569,12 +1569,12 @@
 
     <section class="card info-section" id="how-it-works" aria-labelledby="how-heading">
       <h2 id="how-heading">How it works</h2>
-      <p>Choose a Video, Photo, PDF or AI tool, select media from your device, then preview and export. Files are processed locally; optional tools load their libraries only when opened.</p>
+      <p>Choose a Video, Photo &amp; PDF, or Quick Utilities tool, select media from your device, then preview and export. Files are processed locally; optional tools load their libraries only when opened.</p>
       <div class="how-steps">
         <article class="how-step">
           <span aria-hidden="true">1</span>
           <h3>Choose a tool</h3>
-          <p>Browse Video, Photo &amp; PDF, AI, or Quick Utilities (QR Code) from the TrimDock lobby.</p>
+          <p>Browse Video, Photo &amp; PDF, or Quick Utilities (QR Code) from the TrimDock lobby.</p>
         </article>
         <article class="how-step">
           <span aria-hidden="true">2</span>
@@ -1656,7 +1656,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
       <span>PDF</span>
     </button>
-    <button type="button" class="dock-btn" data-dock-target="ai" aria-label="AI background tool">
+    <button type="button" class="dock-btn" data-dock-target="ai" aria-label="AI background tool" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6l-5 3.6 1.9-5.8L4 8.8h6.1L12 3z"/></svg>
       <span>AI</span>
     </button>
