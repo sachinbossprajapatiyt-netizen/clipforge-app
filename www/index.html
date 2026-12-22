@@ -387,7 +387,35 @@
 
     .clip-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .clip-card { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #171721; }
-    .clip-card video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #09090d; object-fit: contain; }
+    .clip-video-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #09090d; overflow: hidden; }
+    .clip-card video { display: block; width: 100%; height: 100%; max-height: 220px; background: #09090d; object-fit: contain; }
+    .clip-play-btn {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      border: 0;
+      padding: 0;
+      background: linear-gradient(180deg, rgba(9, 9, 13, .08), rgba(9, 9, 13, .36));
+      cursor: pointer;
+    }
+    .clip-play-btn span {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, .28);
+      background: rgba(17, 17, 27, .74);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #f5f4fb;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .42);
+      transition: transform .16s ease, background .16s ease, border-color .16s ease;
+    }
+    .clip-play-btn:hover span { transform: scale(1.08); background: rgba(165, 119, 255, .82); border-color: rgba(255, 255, 255, .5); }
+    .clip-play-btn:active span { transform: scale(.95); }
+    .clip-play-btn svg { width: 16px; height: 16px; margin-left: 2px; }
     .clip-info { display: flex; justify-content: space-between; gap: 9px; align-items: center; padding: 10px; }
     .clip-title { min-width: 0; }
     .clip-title strong { display: block; font-size: 12px; }
@@ -694,6 +722,11 @@
       letter-spacing: .6px;
       font-weight: 700;
     }
+    #bg-compare-box { text-align: center; }
+    #bg-compare-box .compare-wrap { display: block; width: fit-content; max-width: 100%; margin: 14px auto 0; }
+    #bg-compare-box .compare-wrap img,
+    #bg-canvas { display: block; margin-left: auto; margin-right: auto; max-width: 100%; }
+    #bg-compare-box .compare-controls { max-width: 460px; margin: 0 auto; }
 
     /* Reels / Shorts Safe Zone Preview Wrapper */
     .safe-preview-wrap {
@@ -1040,7 +1073,7 @@
           <div class="progress-panel" id="progress-panel" aria-live="polite">
             <div class="progress-top"><span class="progress-label" id="progress-label">Preparing your video…</span><span class="progress-percent" id="progress-percent">0%</span></div>
             <div class="progress-track" role="progressbar" aria-label="Splitting progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="progress-fill"></div></div>
-            <div class="progress-bottom"><span class="progress-detail" id="progress-detail">Keep this tab open while your clips are created.</span><button type="button" class="cancel-button" id="cancel-button">Cancel</button></div>
+            <div class="progress-bottom"><span class="progress-detail" id="progress-detail">Keep this tab open while your clips are created.</span><button type="button" class="cancel-button" id="cancel-button">Stop Splitting</button></div>
           </div>
           <p class="status-message" id="status-message" role="status"></p>
 
@@ -1473,7 +1506,7 @@
             </div>
             <div class="compare-divider" id="bg-divider"></div>
           </div>
-          <div style="max-width:460px;">
+          <div class="compare-controls">
             <input type="range" class="compare-range" id="bg-compare-range" min="0" max="100" value="50" aria-label="Before and after comparison slider">
             <div class="compare-labels"><span>Original</span><span>Processed</span></div>
           </div>
@@ -2039,34 +2072,99 @@
         setStatus(`Custom clip length set to ${value} seconds.`, false);
       }
 
-      function seekTo(time) {
+      function seekVideoTo(video, time) {
         return new Promise((resolve, reject) => {
-          if (Math.abs(sourceVideo.currentTime - time) < 0.02) {
+          const target = Math.max(0, Math.min(Number.isFinite(video.duration) ? video.duration : time, time));
+          if (Math.abs(video.currentTime - target) < 0.02) {
             resolve();
             return;
           }
           const onSeeked = () => { cleanup(); resolve(); };
           const onError = () => { cleanup(); reject(new Error("The video could not seek to the next clip.")); };
           const cleanup = () => {
-            sourceVideo.removeEventListener("seeked", onSeeked);
-            sourceVideo.removeEventListener("error", onError);
+            video.removeEventListener("seeked", onSeeked);
+            video.removeEventListener("error", onError);
           };
-          sourceVideo.addEventListener("seeked", onSeeked, { once: true });
-          sourceVideo.addEventListener("error", onError, { once: true });
-          sourceVideo.currentTime = time;
+          video.addEventListener("seeked", onSeeked, { once: true });
+          video.addEventListener("error", onError, { once: true });
+          video.currentTime = target;
         });
       }
 
-      function waitForBoundary(endTime, clipIndex, clipCount, clipStart) {
+      function waitForMetadata(video) {
+        if (video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0) {
+          return Promise.resolve();
+        }
+        return new Promise((resolve, reject) => {
+          const onLoaded = () => { cleanup(); resolve(); };
+          const onError = () => { cleanup(); reject(new Error("Could not load video metadata for splitting.")); };
+          const cleanup = () => {
+            video.removeEventListener("loadedmetadata", onLoaded);
+            video.removeEventListener("error", onError);
+          };
+          video.addEventListener("loadedmetadata", onLoaded, { once: true });
+          video.addEventListener("error", onError, { once: true });
+        });
+      }
+
+      function readActualBlobDuration(blob, fallbackSeconds) {
+        return new Promise((resolve) => {
+          const temp = document.createElement("video");
+          const tempUrl = URL.createObjectURL(blob);
+          let done = false;
+          const finish = (seconds) => {
+            if (done) return;
+            done = true;
+            temp.onloadedmetadata = null;
+            temp.ontimeupdate = null;
+            temp.onerror = null;
+            temp.removeAttribute("src");
+            temp.load();
+            URL.revokeObjectURL(tempUrl);
+            const valid = Number.isFinite(seconds) && seconds > 0 ? seconds : fallbackSeconds;
+            resolve(valid);
+          };
+          const timer = window.setTimeout(() => finish(fallbackSeconds), 4000);
+          temp.preload = "metadata";
+          temp.muted = true;
+          temp.playsInline = true;
+          temp.onloadedmetadata = () => {
+            if (Number.isFinite(temp.duration) && temp.duration > 0) {
+              window.clearTimeout(timer);
+              finish(temp.duration);
+            } else {
+              temp.ontimeupdate = () => {
+                temp.ontimeupdate = null;
+                window.clearTimeout(timer);
+                finish(temp.duration);
+              };
+              try {
+                temp.currentTime = 1e101;
+              } catch (_e) {
+                window.clearTimeout(timer);
+                finish(fallbackSeconds);
+              }
+            }
+          };
+          temp.onerror = () => {
+            window.clearTimeout(timer);
+            finish(fallbackSeconds);
+          };
+          temp.src = tempUrl;
+        });
+      }
+
+      function waitForBoundary(workerVideo, endTime, clipIndex, clipCount, clipStart) {
         return new Promise((resolve, reject) => {
           let frameId;
+          const span = Math.max(0.05, endTime - clipStart);
           const check = () => {
             if (cancelRequested) { reject(new DOMException("Splitting cancelled.", "AbortError")); return; }
-            if (sourceVideo.error) { reject(new Error("The video playback stopped because the file could not be decoded.")); return; }
-            const elapsed = Math.max(0, Math.min(endTime - clipStart, sourceVideo.currentTime - clipStart));
-            const percent = ((clipIndex + elapsed / (endTime - clipStart)) / clipCount) * 100;
-            setProgress(percent, `Creating clip ${clipIndex + 1} of ${clipCount}`, `${formatTime(sourceVideo.currentTime)} of ${formatTime(sourceVideo.duration)} processed`);
-            if (sourceVideo.ended || sourceVideo.currentTime >= endTime - 0.025) { resolve(); return; }
+            if (workerVideo.error) { reject(new Error("The video playback stopped because the file could not be decoded.")); return; }
+            const elapsed = Math.max(0, Math.min(span, workerVideo.currentTime - clipStart));
+            const percent = ((clipIndex + elapsed / span) / clipCount) * 100;
+            setProgress(percent, `Creating clip ${clipIndex + 1} of ${clipCount}`, `${formatTime(workerVideo.currentTime)} of ${formatTime(workerVideo.duration)} processed`);
+            if (workerVideo.ended || workerVideo.currentTime >= endTime - 0.025) { resolve(); return; }
             frameId = requestAnimationFrame(check);
           };
           frameId = requestAnimationFrame(check);
@@ -2074,18 +2172,43 @@
         });
       }
 
-      function recordClip(stream, startTime, endTime, clipIndex, clipCount) {
+      function stopRecorderSafely(recorder) {
+        if (!recorder || recorder.state === "inactive") return Promise.resolve();
+        return new Promise((resolve) => {
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            recorder.removeEventListener("stop", done);
+            resolve();
+          };
+          recorder.addEventListener("stop", done, { once: true });
+          const fallbackTimer = window.setTimeout(done, 1500);
+          const origDone = done;
+          recorder.addEventListener("stop", () => window.clearTimeout(fallbackTimer), { once: true });
+          try {
+            recorder.stop();
+          } catch (_e) {
+            window.clearTimeout(fallbackTimer);
+            origDone();
+          }
+        });
+      }
+
+      function recordClip(workerVideo, stream, startTime, endTime, clipIndex, clipCount) {
         return new Promise(async (resolve, reject) => {
           const chunks = [];
+          let recorder = null;
+          let stopDone = null;
           let settled = false;
-          const finish = (error) => {
+          const finish = (error, blob) => {
             if (settled) return;
             settled = true;
             if (error) reject(error);
-            else resolve(new Blob(chunks, { type: activeRecorder.mimeType || "video/webm" }));
+            else resolve(blob);
           };
           try {
-            await seekTo(startTime);
+            await seekVideoTo(workerVideo, startTime);
             if (cancelRequested) throw new DOMException("Splitting cancelled.", "AbortError");
             const options = {};
             const mimeType = [
@@ -2097,33 +2220,67 @@
               "video/webm"
             ].find((type) => MediaRecorder.isTypeSupported(type));
             if (mimeType) options.mimeType = mimeType;
-            activeRecorder = new MediaRecorder(stream, options);
-            activeRecorder.ondataavailable = (event) => { if (event.data && event.data.size > 0) chunks.push(event.data); };
-            activeRecorder.onerror = (event) => finish(event.error || new Error("The browser could not record this clip."));
-            activeRecorder.onstop = () => finish();
-            activeRecorder.start();
-            await sourceVideo.play();
-            await waitForBoundary(endTime, clipIndex, clipCount, startTime);
-            sourceVideo.pause();
-            if (activeRecorder.state !== "inactive") activeRecorder.stop();
+            recorder = new MediaRecorder(stream, options);
+            activeRecorder = recorder;
+            stopDone = new Promise((resStop) => {
+              recorder.onstop = () => {
+                const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+                resStop(blob);
+              };
+            });
+            recorder.ondataavailable = (event) => { if (event.data && event.data.size > 0) chunks.push(event.data); };
+            recorder.onerror = (event) => {
+              workerVideo.pause();
+              finish(event.error || new Error("The browser could not record this clip."));
+            };
+            recorder.start();
+            await workerVideo.play();
+            await waitForBoundary(workerVideo, endTime, clipIndex, clipCount, startTime);
+            const recordedElapsed = Math.max(0, workerVideo.currentTime - startTime);
+            workerVideo.pause();
+            if (recorder.state !== "inactive") recorder.stop();
+            const blob = await stopDone;
+            activeRecorder = null;
+            finish(null, { blob, fallbackDuration: recordedElapsed > 0.05 ? recordedElapsed : Math.max(0, endTime - startTime) });
           } catch (error) {
-            sourceVideo.pause();
-            if (activeRecorder && activeRecorder.state !== "inactive") activeRecorder.stop();
+            workerVideo.pause();
+            if (recorder && recorder.state !== "inactive") {
+              await stopRecorderSafely(recorder);
+            }
+            activeRecorder = null;
             finish(error);
           }
         });
       }
 
-      function renderClip(blob, clipNumber, start, end) {
+      function renderClip(blob, clipNumber, fallbackDuration, clipCount) {
         const url = URL.createObjectURL(blob);
         generatedUrls.push(url);
         const card = document.createElement("article");
         card.className = "clip-card";
+        const videoWrap = document.createElement("div");
+        videoWrap.className = "clip-video-wrap";
         const video = document.createElement("video");
-        video.controls = true;
+        video.controls = false;
         video.playsInline = true;
         video.preload = "metadata";
         video.src = url;
+        const playBtn = document.createElement("button");
+        playBtn.type = "button";
+        playBtn.className = "clip-play-btn";
+        playBtn.setAttribute("aria-label", `Play clip ${clipNumber}`);
+        playBtn.innerHTML = '<span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7L8 5Z"/></svg></span>';
+        playBtn.addEventListener("click", () => {
+          playBtn.hidden = true;
+          video.controls = true;
+          video.play().catch(() => {});
+        });
+        video.addEventListener("ended", () => {
+          video.controls = false;
+          playBtn.hidden = false;
+        });
+        videoWrap.append(video, playBtn);
+
         const info = document.createElement("div");
         info.className = "clip-info";
         const title = document.createElement("div");
@@ -2131,8 +2288,12 @@
         const name = document.createElement("strong");
         name.textContent = `Clip ${String(clipNumber).padStart(2, "0")}`;
         const time = document.createElement("span");
-        time.textContent = `${formatTime(end - start)} · ${formatBytes(blob.size)}`;
+        time.textContent = `${formatTime(fallbackDuration)} · ${formatBytes(blob.size)}`;
         title.append(name, time);
+        readActualBlobDuration(blob, fallbackDuration).then((actualDuration) => {
+          time.textContent = `${formatTime(actualDuration)} · ${formatBytes(blob.size)}`;
+        });
+
         const download = document.createElement("button");
         download.type = "button";
         download.className = "download-button";
@@ -2140,7 +2301,7 @@
         const filename = `${selectedFile.name.replace(/\.[^.]+$/, "")}-clip-${String(clipNumber).padStart(2, "0")}.${extension}`;
         generatedClips.push({ blob, filename });
         downloadAllButton.hidden = false;
-        downloadAllButton.disabled = false;
+        downloadAllButton.disabled = true;
         download.setAttribute("aria-label", `Download clip ${clipNumber}`);
         download.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 18v2h14v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         download.addEventListener("click", async () => {
@@ -2159,8 +2320,10 @@
           }
         });
         info.append(title, download);
-        card.append(video, info);
+        card.append(videoWrap, info);
         clipList.append(card);
+        results.classList.add("visible");
+        document.getElementById("results-count").textContent = `Clip ${generatedClips.length} of ${clipCount} ready…`;
       }
 
       function formatBytes(bytes) {
@@ -2235,6 +2398,8 @@
         }
       });
 
+      let splitWorkerVideo = null;
+
       async function splitVideo() {
         if (!selectedFile || isSplitting) return;
         if (typeof MediaRecorder === "undefined" || !(sourceVideo.captureStream || sourceVideo.mozCaptureStream)) {
@@ -2248,64 +2413,123 @@
         clearGeneratedClips();
         isSplitting = true;
         cancelRequested = false;
+        cancelButton.disabled = false;
+        cancelButton.textContent = "Stop Splitting";
         splitButton.disabled = true;
         splitButton.textContent = "Splitting…";
         fileInput.disabled = true;
+        // Lock visible preview so scrubbing cannot interfere while splitting
+        sourceVideo.pause();
+        sourceVideo.controls = false;
+        sourceVideo.style.pointerEvents = "none";
         progressPanel.classList.add("visible");
         setProgress(0, "Preparing your video…", "Keep this tab open while your clips are created.");
+
         const duration = sourceVideo.duration;
-        const clipCount = Math.ceil(duration / chunkSeconds);
+        const rawCount = Math.ceil(duration / chunkSeconds);
+        const ranges = [];
+        for (let i = 0; i < rawCount; i += 1) {
+          const start = i * chunkSeconds;
+          const end = Math.min(duration, start + chunkSeconds);
+          if (end - start > 0.05) ranges.push({ start, end });
+        }
+        const clipCount = ranges.length;
         let completed = 0;
+        let stream = null;
+
         try {
-          sourceVideo.pause();
-          await seekTo(0);
-          const capture = sourceVideo.captureStream || sourceVideo.mozCaptureStream;
-          const stream = capture.call(sourceVideo);
+          if (!splitWorkerVideo) {
+            splitWorkerVideo = document.createElement("video");
+            splitWorkerVideo.playsInline = true;
+            splitWorkerVideo.preload = "auto";
+            splitWorkerVideo.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+            document.body.append(splitWorkerVideo);
+          }
+          splitWorkerVideo.src = sourceUrl;
+          splitWorkerVideo.load();
+          await waitForMetadata(splitWorkerVideo);
+          await seekVideoTo(splitWorkerVideo, 0);
+          const capture = splitWorkerVideo.captureStream || splitWorkerVideo.mozCaptureStream;
+          stream = capture.call(splitWorkerVideo);
           if (!stream.getVideoTracks().some((track) => track.readyState === "live")) {
             throw new Error("The browser could not capture this video's picture track.");
           }
+          results.classList.add("visible");
+          document.getElementById("results-count").textContent = `Creating clip 1 of ${clipCount}…`;
+
           for (let index = 0; index < clipCount; index += 1) {
             if (cancelRequested) throw new DOMException("Splitting cancelled.", "AbortError");
-            const start = index * chunkSeconds;
-            const end = Math.min(duration, start + chunkSeconds);
-            const blob = await recordClip(stream, start, end, index, clipCount);
-            if (!blob.size) throw new Error(`Clip ${index + 1} was empty. Try another video or browser.`);
-            renderClip(blob, index + 1, start, end);
+            const { start, end } = ranges[index];
+            const clipLength = end - start;
+            const { blob, fallbackDuration } = await recordClip(splitWorkerVideo, stream, start, end, index, clipCount);
+            if (!blob.size) {
+              if (clipLength < 0.25 && index === clipCount - 1) break;
+              throw new Error(`Clip ${index + 1} was empty. Try another video or browser.`);
+            }
             completed += 1;
-            setProgress((completed / clipCount) * 100, `Created clip ${completed} of ${clipCount}`, `${formatTime(Math.min(duration, completed * chunkSeconds))} of ${formatTime(duration)} processed`);
+            renderClip(blob, completed, fallbackDuration, clipCount);
+            setProgress((completed / clipCount) * 100, `Created clip ${completed} of ${clipCount}`, `${formatTime(Math.min(duration, end))} of ${formatTime(duration)} processed`);
           }
           results.classList.add("visible");
           document.getElementById("results-count").textContent = `${completed} ${completed === 1 ? "clip" : "clips"} · ready to download`;
           setStatus(`Done! ${completed} ${completed === 1 ? "clip is" : "clips are"} ready to download.`, false);
         } catch (error) {
           if (error.name === "AbortError" || cancelRequested) {
-            setStatus("Splitting cancelled. Any clips completed before cancellation are still available.", false);
-            if (clipList.children.length) {
+            setStatus(completed ? `Splitting stopped. ${completed} completed ${completed === 1 ? "clip is" : "clips are"} safe and ready to download.` : "Splitting cancelled before any clips finished.", false);
+            if (completed) {
               results.classList.add("visible");
-              document.getElementById("results-count").textContent = `${clipList.children.length} completed`;
+              document.getElementById("results-count").textContent = `${completed} completed · ready to download`;
             }
           } else {
             setStatus(error.message || "Something went wrong while splitting the video.", true);
-            if (clipList.children.length) results.classList.add("visible");
+            if (completed) {
+              results.classList.add("visible");
+              document.getElementById("results-count").textContent = `${completed} completed · ready to download`;
+            }
           }
         } finally {
-          sourceVideo.pause();
-          if (activeRecorder && activeRecorder.state !== "inactive") activeRecorder.stop();
+          if (splitWorkerVideo) splitWorkerVideo.pause();
+          // Always wait for MediaRecorder onstop BEFORE stopping/releasing MediaStream tracks
+          if (activeRecorder && activeRecorder.state !== "inactive") {
+            await stopRecorderSafely(activeRecorder);
+          }
           activeRecorder = null;
+          if (stream) {
+            stream.getTracks().forEach((track) => track.stop());
+            stream = null;
+          }
+          if (splitWorkerVideo) {
+            splitWorkerVideo.removeAttribute("src");
+            splitWorkerVideo.load();
+          }
+          // Unlock visible preview video
+          sourceVideo.controls = true;
+          sourceVideo.style.pointerEvents = "";
           isSplitting = false;
           fileInput.disabled = false;
+          cancelButton.disabled = false;
+          cancelButton.textContent = "Stop Splitting";
           splitButton.disabled = !selectedFile || !Number.isFinite(sourceVideo.duration);
           splitButton.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5v14l11-7L8 5Z" fill="currentColor"/></svg> Split video';
           progressPanel.classList.remove("visible");
-          if (cancelRequested) setProgress(0, "Splitting cancelled", "Choose Split video to start again.");
+          if (generatedClips.length > 0) {
+            downloadAllButton.hidden = false;
+            downloadAllButton.disabled = false;
+          }
+          if (cancelRequested) setProgress(0, "Splitting stopped", "Choose Split video to start again.");
         }
       }
 
       splitButton.addEventListener("click", splitVideo);
       cancelButton.addEventListener("click", () => {
+        if (!isSplitting || cancelRequested) return;
         cancelRequested = true;
-        sourceVideo.pause();
-        if (activeRecorder && activeRecorder.state !== "inactive") activeRecorder.stop();
+        cancelButton.disabled = true;
+        cancelButton.textContent = "Stopping…";
+        if (splitWorkerVideo) splitWorkerVideo.pause();
+        if (activeRecorder && activeRecorder.state !== "inactive") {
+          try { activeRecorder.stop(); } catch (_e) {}
+        }
       });
 
       window.addEventListener("beforeunload", () => {

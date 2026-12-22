@@ -1620,7 +1620,7 @@
         throw new Error("You appear to be offline. First-time AI background removal needs an internet connection to download the model.");
       }
       status("bg-status", "Loading the AI engine and model. The first download may take a little while…");
-      const moduleUrl = "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.4.5/+esm";
+      const moduleUrl = "https://esm.sh/@imgly/background-removal@1.4.5";
       const module = await withTimeout(
         import(moduleUrl),
         25000,
