@@ -417,12 +417,40 @@
     .clip-play-btn:hover span { transform: scale(1.08); background: rgba(165, 119, 255, .82); border-color: rgba(255, 255, 255, .5); }
     .clip-play-btn:active span { transform: scale(.95); }
     .clip-play-btn svg { width: 16px; height: 16px; margin-left: 2px; }
-    .clip-info { display: flex; justify-content: space-between; gap: 9px; align-items: center; padding: 10px; }
-    .clip-title { min-width: 0; }
-    .clip-title strong { display: block; font-size: 12px; }
-    .clip-title span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
-    .download-button { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 1px solid #49425a; border-radius: 9px; background: rgba(165, 119, 255, .12); color: var(--accent); cursor: pointer; text-decoration: none; }
-    .download-button:hover { background: rgba(165, 119, 255, .23); }
+    .clip-info { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 10px; }
+    .clip-title { min-width: 0; overflow: hidden; }
+    .clip-title strong { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .clip-title span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .clip-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+    .download-button, .clip-share-button { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 1px solid #49425a; border-radius: 9px; background: rgba(165, 119, 255, .12); color: var(--accent); cursor: pointer; text-decoration: none; transition: background .16s ease, border-color .16s ease, transform .14s ease; }
+    .download-button:hover, .clip-share-button:hover { background: rgba(165, 119, 255, .23); border-color: #705fa0; }
+    .download-button:active, .clip-share-button:active { transform: scale(.94); }
+    .download-button:disabled, .clip-share-button:disabled { opacity: .45; cursor: not-allowed; }
+    .share-action-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .share-action-btn svg { flex: 0 0 auto; }
+    .trimdock-toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      z-index: 9999;
+      max-width: min(92vw, 380px);
+      padding: 10px 16px;
+      border: 1px solid rgba(165, 119, 255, .42);
+      border-radius: 12px;
+      background: rgba(22, 22, 34, .95);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.35;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, 10px);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .trimdock-toast.visible { opacity: 1; transform: translate(-50%, 0); }
     .privacy-note { margin: 16px auto 0; color: #828192; font-size: 11px; text-align: center; }
     .privacy-note a { color: #b7a0dd; text-decoration: none; }
     .privacy-note a:hover { text-decoration: underline; }
@@ -1250,6 +1278,7 @@
         </div>
         <div class="tool-actions">
           <button class="primary-button" id="compress-export" type="button" disabled>Compress &amp; download</button>
+          <button class="tool-secondary share-action-btn" id="compress-share" type="button" hidden disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
         </div>
         <p class="tool-status" id="compress-status" role="status"></p>
         <div id="compress-compare-box" hidden>
@@ -1422,7 +1451,10 @@
           </label>
         </div>
         <div class="pdf-list" id="pdf-list"></div>
-        <div class="tool-actions"><button class="primary-button" id="pdf-export" type="button" disabled>Create PDF</button></div>
+        <div class="tool-actions">
+          <button class="primary-button" id="pdf-export" type="button" disabled>Create PDF</button>
+          <button class="tool-secondary share-action-btn" id="pdf-share" type="button" hidden disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
         <p class="tool-status" id="pdf-status" role="status"></p>
       </section>
 
@@ -1456,6 +1488,7 @@
         <div class="tool-actions">
           <button class="primary-button" id="passport-export-png" type="button" disabled>Export PNG sheet</button>
           <button class="tool-secondary" id="passport-export-pdf" type="button" disabled>Export PDF sheet</button>
+          <button class="tool-secondary share-action-btn" id="passport-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
         </div>
         <p class="tool-status" id="passport-status" role="status"></p>
         <canvas id="passport-canvas" hidden></canvas>
@@ -1556,6 +1589,7 @@
         <div class="tool-actions">
           <button class="primary-button" id="qr-generate" type="button">Generate QR Code</button>
           <button class="tool-secondary" id="qr-download" type="button" disabled>Download PNG</button>
+          <button class="tool-secondary share-action-btn" id="qr-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
           <button class="tool-secondary" id="qr-copy-img" type="button" disabled>Copy Image</button>
           <button class="tool-secondary" id="qr-copy-text" type="button" disabled>Copy Text</button>
         </div>
@@ -2320,7 +2354,29 @@
             download.disabled = false;
           }
         });
-        info.append(title, download);
+        const shareBtn = document.createElement("button");
+        shareBtn.type = "button";
+        shareBtn.className = "clip-share-button";
+        shareBtn.setAttribute("aria-label", `Share clip ${clipNumber}`);
+        shareBtn.title = "Share clip";
+        shareBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+        shareBtn.addEventListener("click", async () => {
+          shareBtn.disabled = true;
+          try {
+            if (typeof window.shareExportBlob === "function") {
+              await window.shareExportBlob(blob, filename, `TrimDock Clip ${String(clipNumber).padStart(2, "0")}`);
+            } else {
+              setStatus("Sharing isn't supported on this device — use Download instead.", false);
+            }
+          } finally {
+            shareBtn.disabled = false;
+          }
+        });
+
+        const actions = document.createElement("div");
+        actions.className = "clip-actions";
+        actions.append(shareBtn, download);
+        info.append(title, actions);
         card.append(videoWrap, info);
         clipList.append(card);
         results.classList.add("visible");

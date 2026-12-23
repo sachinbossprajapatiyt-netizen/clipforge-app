@@ -293,6 +293,81 @@
     return window.TrimDockSave(blob, filename, meta);
   }
 
+  let toastTimer = null;
+  function showToast(message) {
+    if (!message) return;
+    let el = document.getElementById("trimdock-toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "trimdock-toast";
+      el.className = "trimdock-toast";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      document.body.append(el);
+    }
+    el.textContent = message;
+    el.classList.add("visible");
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      el.classList.remove("visible");
+    }, 3200);
+  }
+  window.TrimDockToast = showToast;
+
+  function guessMimeType(filename, blobType) {
+    if (blobType && blobType !== "application/octet-stream") return blobType;
+    const ext = String(filename || "").toLowerCase().split(".").pop();
+    const map = {
+      mp4: "video/mp4",
+      webm: "video/webm",
+      mov: "video/quicktime",
+      png: "image/png",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      webp: "image/webp",
+      gif: "image/gif",
+      pdf: "application/pdf",
+      wav: "audio/wav",
+      zip: "application/zip"
+    };
+    return map[ext] || blobType || "application/octet-stream";
+  }
+
+  async function shareExportBlob(blob, filename, title) {
+    if (!blob || !blob.size) {
+      showToast("No file ready to share yet.");
+      return { shared: false, empty: true };
+    }
+    const cleanName = sanitizeFilename(filename);
+    const mimeType = guessMimeType(cleanName, blob.type);
+    const shareTitle = title || cleanName;
+    try {
+      const file = new File([blob], cleanName, { type: mimeType });
+      if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.canShare === "function" &&
+        typeof navigator.share === "function" &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({
+          files: [file],
+          title: shareTitle,
+          text: "Made offline with TrimDock"
+        });
+        return { shared: true, filename: cleanName };
+      }
+      showToast("File sharing isn't supported on this device — use Download instead.");
+      return { shared: false, unsupported: true, filename: cleanName };
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        return { shared: false, cancelled: true, filename: cleanName };
+      }
+      showToast("Could not open share sheet — use Download instead.");
+      return { shared: false, error: true, filename: cleanName };
+    }
+  }
+  window.shareExportBlob = shareExportBlob;
+
   function safeName(file, suffix, extension) {
     const base = (file && file.name ? file.name : "trimdock").replace(/\.[^.]+$/, "").replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-");
     return `${base}-${suffix}.${extension}`;
@@ -992,11 +1067,18 @@
     clearExamChips();
     document.querySelectorAll(".kb-chip").forEach((c) => c.classList.remove("active"));
   });
+  let lastCompressExport = null;
   $("compress-file").addEventListener("change", () => {
     const files = $("compress-file").files;
     setPickedLabel("compress-file", files);
     $("compress-export").disabled = !files || !files.length;
     $("compress-compare-box").hidden = true;
+    lastCompressExport = null;
+    const compressShareBtn = $("compress-share");
+    if (compressShareBtn) {
+      compressShareBtn.hidden = true;
+      compressShareBtn.disabled = true;
+    }
     status("compress-status", files && files.length > 1 ? `${files.length} photos ready for batch compression (ZIP).` : (files && files.length ? "Photo ready. Click Compress & download." : ""));
   });
 
@@ -1055,7 +1137,14 @@
         $("compress-before-img").src = res.originalUrl;
         $("compress-after-img").src = afterUrl;
         $("compress-compare-box").hidden = false;
-        await download(res.blob, safeName(files[0], targetKb ? `${targetKb}kb` : "compressed", res.ext), { tool: "Photo Compressor", origSize: files[0].size });
+        const compressFilename = safeName(files[0], targetKb ? `${targetKb}kb` : "compressed", res.ext);
+        lastCompressExport = { blob: res.blob, filename: compressFilename };
+        const compressShareBtn = $("compress-share");
+        if (compressShareBtn) {
+          compressShareBtn.hidden = false;
+          compressShareBtn.disabled = false;
+        }
+        await download(res.blob, compressFilename, { tool: "Photo Compressor", origSize: files[0].size });
         const targetMsg = targetKb ? ` · target ${targetKb} KB ${res.blob.size <= targetKb * 1024 ? "met ✓" : "(closest possible)"}` : "";
         status("compress-status", `${bytes(files[0].size)} → ${bytes(res.blob.size)} at ${res.usedQuality}% quality${targetMsg}.`);
       } else {
@@ -1079,6 +1168,18 @@
       button.disabled = !files.length;
     }
   });
+  const compressShareBtn = $("compress-share");
+  if (compressShareBtn) {
+    compressShareBtn.addEventListener("click", async () => {
+      if (!lastCompressExport) return;
+      compressShareBtn.disabled = true;
+      try {
+        await shareExportBlob(lastCompressExport.blob, lastCompressExport.filename, "Compressed Photo");
+      } finally {
+        compressShareBtn.disabled = !lastCompressExport;
+      }
+    });
+  }
 
   // 8. Photo Format Converter (Single + Batch ZIP)
   $("convert-format").value = loadPref("convert_format", "image/jpeg");
@@ -1356,6 +1457,7 @@
       list.append(row);
     });
   }
+  let lastPdfBlob = null;
   $("pdf-files").addEventListener("change", () => {
     const files = Array.from($("pdf-files").files || []);
     setPickedLabel("pdf-files", files);
@@ -1365,6 +1467,12 @@
       file,
       url: createObjectUrl(file)
     }));
+    lastPdfBlob = null;
+    const pdfShareBtn = $("pdf-share");
+    if (pdfShareBtn) {
+      pdfShareBtn.hidden = true;
+      pdfShareBtn.disabled = true;
+    }
     renderPdfList();
     status("pdf-status", pdfItems.length ? `${pdfItems.length} image(s) ready. Reorder if needed, then click Create PDF.` : "");
   });
@@ -1415,6 +1523,12 @@
         status("pdf-status", `Adding image ${i + 1} of ${pdfItems.length}…`);
       }
       const blob = pdf.output("blob");
+      lastPdfBlob = blob;
+      const pdfShareBtn = $("pdf-share");
+      if (pdfShareBtn) {
+        pdfShareBtn.hidden = false;
+        pdfShareBtn.disabled = false;
+      }
       await download(blob, "trimdock-images.pdf");
       status("pdf-status", `PDF created with ${pdfItems.length} image(s) · ${bytes(blob.size)}.`);
     } catch (error) {
@@ -1423,6 +1537,18 @@
       button.disabled = pdfItems.length === 0;
     }
   });
+  const pdfShareBtn = $("pdf-share");
+  if (pdfShareBtn) {
+    pdfShareBtn.addEventListener("click", async () => {
+      if (!lastPdfBlob) return;
+      pdfShareBtn.disabled = true;
+      try {
+        await shareExportBlob(lastPdfBlob, "trimdock-images.pdf", "TrimDock PDF");
+      } finally {
+        pdfShareBtn.disabled = !lastPdfBlob;
+      }
+    });
+  }
 
   // 12. Passport / ID Photo Sheet Maker
   $("passport-sheet").value = loadPref("passport_sheet", "4x6");
@@ -1499,6 +1625,7 @@
       passportSourceImage = image;
       $("passport-export-png").disabled = false;
       $("passport-export-pdf").disabled = false;
+      if ($("passport-share")) $("passport-share").disabled = false;
       renderPassportSheet();
       status("passport-status", "Passport sheet preview ready. Export PNG or PDF.");
     } catch (error) {
@@ -1549,6 +1676,23 @@
       button.disabled = !passportSourceImage;
     }
   });
+  const passportShareBtn = $("passport-share");
+  if (passportShareBtn) {
+    passportShareBtn.addEventListener("click", async () => {
+      passportShareBtn.disabled = true;
+      try {
+        if (!passportSourceImage) throw new Error("Choose a portrait photo first.");
+        renderPassportSheet();
+        const blob = await canvasBlob($("passport-canvas"), "image/png");
+        const filename = `passport-sheet-${$("passport-sheet").value}-${$("passport-copies").value}copies.png`;
+        await shareExportBlob(blob, filename, "Passport Photo Sheet");
+      } catch (error) {
+        status("passport-status", error.message || "Could not share passport sheet.", true);
+      } finally {
+        passportShareBtn.disabled = !passportSourceImage;
+      }
+    });
+  }
 
   // 13. AI Background Remover & Changer (Strict conditional hiding + Live Compare Slider)
   function updateBgFields() {
@@ -2102,6 +2246,7 @@
         $("qr-payload").textContent = payload;
         $("qr-payload").hidden = false;
         $("qr-download").disabled = false;
+        if ($("qr-share")) $("qr-share").disabled = false;
         $("qr-copy-img").disabled = false;
         $("qr-copy-text").disabled = false;
         status("qr-status", `QR code ready (${size}×${size} px PNG · 100% offline).`);
@@ -2121,6 +2266,19 @@
         status("qr-status", error.message || "Could not save QR PNG.", true);
       }
     });
+    const qrShareBtn = $("qr-share");
+    if (qrShareBtn) {
+      qrShareBtn.addEventListener("click", async () => {
+        if (!lastQrBlob) return;
+        qrShareBtn.disabled = true;
+        try {
+          const filename = `trimdock-qr-${qrMode.value}.png`;
+          await shareExportBlob(lastQrBlob, filename, "TrimDock QR Code");
+        } finally {
+          qrShareBtn.disabled = !lastQrBlob;
+        }
+      });
+    }
     $("qr-copy-img").addEventListener("click", async () => {
       if (!lastQrBlob) return;
       try {
