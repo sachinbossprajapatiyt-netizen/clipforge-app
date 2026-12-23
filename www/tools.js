@@ -371,37 +371,68 @@
     const cleanMime = stripMimeParams(guessMimeType(cleanName, blob.type)) || "application/octet-stream";
     const matchedFilename = matchFilenameExtension(cleanName, cleanMime);
     const shareTitle = title || matchedFilename;
+    const rawBlobType = String(blob.type || "").toLowerCase();
+    const isMp4Compatible =
+      cleanMime === "video/mp4" ||
+      rawBlobType.includes("mp4") ||
+      rawBlobType.includes("avc1") ||
+      rawBlobType.includes("h264") ||
+      /\.mp4$/i.test(cleanName);
+    let activeFilename = matchedFilename;
+    let activeMime = cleanMime;
     try {
       const cleanBlob = new Blob([blob], { type: cleanMime });
-      const file = new File([cleanBlob], matchedFilename, { type: cleanMime });
+      let file = new File([cleanBlob], matchedFilename, { type: cleanMime });
       if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
-        showToast("File sharing isn't supported on this device — use Download instead.");
+        showToast("File sharing isn't supported on this device — use Download.");
         return { shared: false, unsupported: true, filename: matchedFilename, mime: cleanMime };
       }
-      const shareData = { files: [file], title: shareTitle };
+      let shareData = { files: [file], title: shareTitle };
       if (typeof navigator.canShare === "function" && navigator.canShare(shareData) === false) {
-        console.warn("TrimDock share skipped: navigator.canShare returned false", {
-          filename: matchedFilename,
-          mime: cleanMime,
-          size: cleanBlob.size
-        });
-        showToast(`Can't share ${cleanMime} files here — use Download instead.`);
-        return { shared: false, unsupported: true, filename: matchedFilename, mime: cleanMime };
+        if (cleanMime.startsWith("video/") && cleanMime !== "video/mp4" && isMp4Compatible) {
+          const mp4Filename = matchFilenameExtension(cleanName, "video/mp4");
+          const mp4Blob = new Blob([blob], { type: "video/mp4" });
+          const mp4File = new File([mp4Blob], mp4Filename, { type: "video/mp4" });
+          const mp4ShareData = { files: [mp4File], title: shareTitle };
+          if (navigator.canShare(mp4ShareData) !== false) {
+            activeFilename = mp4Filename;
+            activeMime = "video/mp4";
+            shareData = mp4ShareData;
+          } else {
+            console.warn("TrimDock share skipped: navigator.canShare returned false for video/mp4 fallback", {
+              filename: matchedFilename,
+              mime: cleanMime,
+              originalType: blob.type,
+              size: cleanBlob.size
+            });
+            showToast(`Sharing ${cleanMime} isn't supported on this browser — use Download.`);
+            return { shared: false, unsupported: true, filename: matchedFilename, mime: cleanMime };
+          }
+        } else {
+          console.warn("TrimDock share skipped: navigator.canShare returned false", {
+            filename: matchedFilename,
+            mime: cleanMime,
+            originalType: blob.type,
+            size: cleanBlob.size
+          });
+          showToast(`Sharing ${cleanMime} isn't supported on this browser — use Download.`);
+          return { shared: false, unsupported: true, filename: matchedFilename, mime: cleanMime };
+        }
       }
       await navigator.share(shareData);
-      return { shared: true, filename: matchedFilename, mime: cleanMime };
+      return { shared: true, filename: activeFilename, mime: activeMime };
     } catch (error) {
       if (error && error.name === "AbortError") {
-        return { shared: false, cancelled: true, filename: matchedFilename, mime: cleanMime };
+        return { shared: false, cancelled: true, filename: activeFilename, mime: activeMime };
       }
       console.error("TrimDock share failed:", error, {
-        filename: matchedFilename,
-        mime: cleanMime,
+        filename: activeFilename,
+        mime: activeMime,
         originalType: blob.type
       });
-      const reason = (error && (error.name || error.message)) ? `${error.name || "Error"} (${cleanMime})` : cleanMime;
-      showToast(`Share failed: ${reason} — use Download instead.`);
-      return { shared: false, error: true, filename: matchedFilename, mime: cleanMime };
+      const detail = (error && (error.name || error.message)) ? `${error.name || error.message}` : "Unknown error";
+      showToast(`Share blocked (${activeMime}): ${detail}`);
+      return { shared: false, error: true, filename: activeFilename, mime: activeMime };
     }
   }
   window.shareExportBlob = shareExportBlob;
@@ -778,11 +809,26 @@
     const hint = $("trim-hint");
     if (hint) hint.hidden = true;
     $("trim-export").disabled = false;
-    $("trim-start-range").max = trimVideo.duration;
-    $("trim-start").max = trimVideo.duration;
-    $("trim-end").max = trimVideo.duration;
-    $("trim-end-range").max = trimVideo.duration;
-    $("trim-end").value = Math.min(6, trimVideo.duration).toFixed(1);
+    const D = trimVideo.duration;
+    const maxFloor = Math.floor(D);
+    const maxAttr = Math.max(1, maxFloor);
+    $("trim-start-range").max = maxAttr;
+    $("trim-start").max = maxAttr;
+    $("trim-end").max = maxAttr;
+    $("trim-end-range").max = maxAttr;
+
+    // Set custom input max and auto-adjust value when presets are disabled
+    const customInput = $("trim-custom");
+    if (customInput) {
+      customInput.max = maxAttr;
+      // If presets are disabled and UI auto-switches to Custom, adjust value
+      if (!$("trim-start").disabled && !$("trim-end").disabled) {
+        const autoValue = Math.max(1, Math.floor(D / 2));
+        customInput.value = autoValue > maxAttr ? maxAttr : autoValue;
+      }
+    }
+
+    $("trim-end").value = Math.min(maxFloor, 6).toFixed(1);
     $("trim-end-range").value = $("trim-end").value;
   });
   [["trim-start", "trim-start-range"], ["trim-end", "trim-end-range"]].forEach(([numberId, rangeId]) => {
@@ -807,12 +853,57 @@
       trimVideo.currentTime = Number($("trim-start").value);
     }
   });
+  function clampCustomValue() {
+    const customInput = $("trim-custom");
+    const trimStart = Number($("trim-start").value);
+    const trimEnd = Number($("trim-end").value);
+    const maxAllowed = Math.max(1, Math.floor(trimVideo.duration));
+    if (!customInput) return;
+
+    let value = Number(customInput.value);
+    if (!Number.isFinite(value)) value = 15;
+
+    // Clamp to max allowed
+    if (value > maxAllowed) {
+      value = maxAllowed;
+      showToast(`Max length is ${maxAllowed}s for this video.`);
+    }
+
+    // Ensure value is at least 1
+    value = Math.max(1, value);
+
+    // If custom value would produce only 1 clip (end - start <= custom), adjust
+    if (Number.isFinite(trimStart) && Number.isFinite(value) && value <= trimEnd - trimStart) {
+      // Keep the value but show warning
+    }
+
+    customInput.value = value;
+  }
+
+  $("trim-custom").addEventListener("input", clampCustomValue);
+  $("trim-custom").addEventListener("change", clampCustomValue);
+
   $("trim-export").addEventListener("click", async () => {
     const button = $("trim-export");
     button.disabled = true;
     try {
       const start = Number($("trim-start").value);
       const end = Number($("trim-end").value);
+      const customInput = $("trim-custom");
+      const customValue = customInput ? Number(customInput.value) : null;
+      const maxAllowed = Math.max(1, Math.floor(trimVideo.duration));
+
+      // Validate: ensure we produce at least 2 clips
+      if (customValue !== null && Number.isFinite(customValue)) {
+        // If custom length is set, ensure end - start produces at least 2 clips
+        const clipsCount = Math.max(2, Math.ceil((end - start) / customValue));
+        if (clipsCount < 2) {
+          showToast(`Custom length too long for selected range. Need at least 2 clips.`);
+          button.disabled = !trimVideo.src;
+          return;
+        }
+      }
+
       const blob = await recordRange(trimVideo, start, end, $("trim-mute").checked, false);
       const trimOut = safeName($("trim-file").files[0], `trim-${start}-${end}`, blob.type.includes("mp4") ? "mp4" : "webm");
       const saved = await download(blob, trimOut);

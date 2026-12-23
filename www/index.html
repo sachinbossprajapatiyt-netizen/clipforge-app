@@ -1150,6 +1150,7 @@
         <div class="tool-fields">
           <label>Start · seconds<input id="trim-start" type="number" min="0" step="0.1" value="0"></label>
           <label>End · seconds<input id="trim-end" type="number" min="0.1" step="0.1" value="6"></label>
+          <label>Custom length · seconds<input id="trim-custom" type="number" min="1" step="0.1" value="15"></label>
         </div>
         <div class="tool-fields">
           <label>Start slider<input id="trim-start-range" type="range" min="0" max="6" step="0.1" value="0"></label>
@@ -1678,7 +1679,7 @@
   </main>
 
   <footer class="site-footer shell">
-    <span>TrimDock · Private Video, Photo, PDF &amp; AI Toolkit</span>
+    <span>TrimDock · Private Video, Photo, PDF &amp; QR Toolkit</span>
     <nav class="footer-links" aria-label="Footer links">
       <a href="#how-it-works">How it works</a>
       <a href="#faq">FAQ</a>
@@ -1973,9 +1974,18 @@
         }
       }
 
+      function getMaxCustomSeconds() {
+        if (sourceVideo && Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 0) {
+          return Math.max(1, Math.floor(sourceVideo.duration));
+        }
+        return 3600;
+      }
+
       function updatePresetAvailability(durationSeconds) {
         const hasDuration = Number.isFinite(durationSeconds) && durationSeconds > 0;
         const maxWhole = hasDuration ? Math.floor(durationSeconds) : Infinity;
+        const maxCustom = hasDuration ? Math.max(1, maxWhole) : 3600;
+        customInput.max = String(maxCustom);
         let disabledCount = 0;
         let activeWasDisabled = false;
 
@@ -2001,7 +2011,7 @@
         });
 
         if (activeWasDisabled) {
-          const fallback = Math.max(1, maxWhole > 1 ? Math.min(chunkSeconds, maxWhole - 1) : 1);
+          const fallback = Math.max(1, Math.floor(durationSeconds / 2));
           chunkSeconds = fallback;
           customInput.value = String(fallback);
           document.querySelectorAll(".preset").forEach((preset) => {
@@ -2011,6 +2021,9 @@
           });
           customRow.hidden = false;
           customRow.style.display = "flex";
+        } else if (hasDuration && chunkSeconds > maxCustom) {
+          chunkSeconds = maxCustom;
+          customInput.value = String(maxCustom);
         }
 
         if (presetHint) {
@@ -2154,18 +2167,47 @@
         });
       });
 
+      function clampCustomValue() {
+        const hasDuration = sourceVideo && Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 0;
+        const maxSec = getMaxCustomSeconds();
+        const raw = customInput.value.trim();
+        if (!raw) return null;
+        const value = Number(raw);
+        if (!Number.isFinite(value)) return null;
+        if (value > maxSec) {
+          customInput.value = String(maxSec);
+          if (hasDuration) {
+            setStatus(`Max length is ${maxSec}s for this video.`, true);
+          } else {
+            setStatus(`Max length is ${maxSec}s.`, true);
+          }
+          return { value: maxSec, clamped: true, maxSec };
+        }
+        return { value, clamped: false, maxSec };
+      }
+
       document.getElementById("custom-apply").addEventListener("click", applyCustomLength);
       customInput.addEventListener("keydown", (event) => {
         if (event.key === "Enter") applyCustomLength();
       });
+      customInput.addEventListener("input", () => {
+        clampCustomValue();
+      });
+      customInput.addEventListener("change", () => {
+        clampCustomValue();
+      });
 
       function applyCustomLength() {
-        const value = Number(customInput.value);
-        if (!Number.isInteger(value) || value < 1 || value > 3600) {
-          setStatus("Enter a whole number between 1 and 3600 seconds.", true);
+        const hasDuration = sourceVideo && Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 0;
+        const maxSec = getMaxCustomSeconds();
+        const clampedResult = clampCustomValue();
+        const value = clampedResult ? Math.floor(clampedResult.value) : Number(customInput.value);
+        if (!Number.isInteger(value) || value < 1 || value > maxSec) {
+          setStatus(`Enter a whole number between 1 and ${maxSec} seconds.`, true);
           customInput.focus();
           return;
         }
+        customInput.value = String(value);
         chunkSeconds = value;
         localStorage.setItem("cf_chunk_seconds", String(chunkSeconds));
         document.querySelectorAll(".preset").forEach((preset) => {
@@ -2173,7 +2215,11 @@
           preset.classList.toggle("active", active);
           preset.setAttribute("aria-pressed", String(active));
         });
-        setStatus(`Custom clip length set to ${value} seconds.`, false);
+        if (clampedResult && clampedResult.clamped && hasDuration) {
+          setStatus(`Max length is ${maxSec}s for this video. Set to ${value}s.`, true);
+        } else {
+          setStatus(`Custom clip length set to ${value} seconds.`, false);
+        }
       }
 
       function seekVideoTo(video, time) {
@@ -2552,6 +2598,12 @@
         setProgress(0, "Preparing your video…", "Keep this tab open while your clips are created.");
 
         const duration = sourceVideo.duration;
+        const maxSec = Math.max(1, Math.floor(duration));
+        if (chunkSeconds > maxSec) {
+          chunkSeconds = maxSec;
+          customInput.value = String(maxSec);
+          setStatus(`Max length is ${maxSec}s for this video.`, true);
+        }
         const rawCount = Math.ceil(duration / chunkSeconds);
         const ranges = [];
         for (let i = 0; i < rawCount; i += 1) {
@@ -2560,6 +2612,10 @@
           if (end - start > 0.05) ranges.push({ start, end });
         }
         const clipCount = ranges.length;
+        if (clipCount < 1) {
+          setStatus("This video is too short to split with the selected length.", true);
+          return;
+        }
         let completed = 0;
         let stream = null;
 
