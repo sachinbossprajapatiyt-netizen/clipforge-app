@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/sitemap.xml
