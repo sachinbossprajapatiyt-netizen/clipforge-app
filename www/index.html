@@ -1281,8 +1281,8 @@
             <button type="button" class="exam-chip" data-exam-kb="100" data-exam-label="Passport (35x45mm)">Passport (35x45mm)</button>
           </div>
         </div>
-        <label class="field" style="margin-top:12px;">Exact target size · KB (optional, auto-lowers quality)
-          <input id="compress-target" type="number" min="5" max="10000" placeholder="e.g. 50 for 50 KB">
+        <label class="field" style="margin-top:12px;">Exact target size · Custom KB (5–2000 KB, optional)
+          <input id="compress-target" type="number" min="5" max="2000" placeholder="e.g. 50 for 50 KB">
         </label>
         <div class="kb-presets" role="group" aria-label="Target KB presets">
           <button type="button" class="kb-chip" data-kb="20">20 KB</button>
@@ -1686,6 +1686,7 @@
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms</a>
       <a href="mailto:sachinbossprajapatiyt@gmail.com">Contact</a>
+      <a href="mailto:sachinbossprajapatiyt@gmail.com?subject=TrimDock%20Feedback%20%2F%20Bug%20Report">Feedback</a>
     </nav>
   </footer>
 
@@ -2035,6 +2036,12 @@
             presetHint.hidden = true;
           }
         }
+        if (hasDuration) {
+          const suggested = Math.max(1, Math.floor(durationSeconds / 2));
+          customInput.placeholder = `e.g. ${suggested} (max ${maxCustom}s)`;
+        } else {
+          customInput.placeholder = "Enter seconds";
+        }
       }
       syncPresetUI(chunkSeconds);
 
@@ -2128,7 +2135,10 @@
       });
 
       document.getElementById("change-file").addEventListener("click", () => {
-        if (!isSplitting) fileInput.click();
+        if (isSplitting) return;
+        updatePresetAvailability(NaN);
+        setStatus("", false);
+        fileInput.click();
       });
 
       ["dragenter", "dragover"].forEach((name) => {
@@ -2160,6 +2170,13 @@
             customRow.style.display = "none";
             setStatus("", false);
           } else {
+            const hasDuration = sourceVideo && Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 0;
+            const maxSec = getMaxCustomSeconds();
+            const suggested = hasDuration ? Math.max(1, Math.floor(sourceVideo.duration / 2)) : "";
+            const currentVal = Number(customInput.value.trim());
+            if (!customInput.value.trim() || !Number.isFinite(currentVal) || currentVal < 1 || (hasDuration && currentVal > maxSec)) {
+              customInput.value = hasDuration ? String(suggested) : "";
+            }
             customRow.hidden = false;
             customRow.style.display = "flex";
             customInput.focus();

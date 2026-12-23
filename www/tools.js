@@ -1230,21 +1230,77 @@
     };
 
     const targetBytes = targetKb > 0 ? targetKb * 1024 : 0;
-    const encodeType = targetBytes > 0 && mimeType === "image/png" ? "image/jpeg" : mimeType;
-    drawToCanvas(w, h);
-    let q = targetBytes > 0 ? 0.9 : quality;
+    const encodeType = targetBytes > 0 ? "image/jpeg" : mimeType;
+    const drawToCanvasType = (cw, ch) => {
+      canvas.width = Math.max(1, Math.round(cw));
+      canvas.height = Math.max(1, Math.round(ch));
+      const ctx = canvas.getContext("2d");
+      if (encodeType === "image/jpeg") {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    };
+
+    drawToCanvasType(w, h);
+    let q = targetBytes > 0 ? 0.92 : quality;
     let blob = await canvasBlob(canvas, encodeType, q);
 
-    if (targetBytes > 0) {
-      while (blob.size > targetBytes && q > 0.08) {
-        q = Math.max(0.05, Number((q - 0.07).toFixed(2)));
-        blob = await canvasBlob(canvas, encodeType, q);
+    if (targetBytes > 0 && blob.size > targetBytes) {
+      // Binary-search JPEG quality in [0.15, 0.92] to get as close as possible <= targetBytes
+      let low = 0.15;
+      let high = 0.92;
+      let bestBlob = null;
+      let bestQ = 0.15;
+
+      for (let i = 0; i < 7; i += 1) {
+        const mid = Number(((low + high) / 2).toFixed(3));
+        const candidate = await canvasBlob(canvas, "image/jpeg", mid);
+        if (candidate.size <= targetBytes) {
+          bestBlob = candidate;
+          bestQ = mid;
+          low = mid;
+        } else {
+          high = mid;
+        }
       }
-      let scale = 0.85;
-      while (blob.size > targetBytes && w * scale >= 320 && scale > 0.25) {
-        drawToCanvas(w * scale, h * scale);
-        blob = await canvasBlob(canvas, encodeType, Math.max(0.15, q));
-        scale -= 0.12;
+
+      if (bestBlob) {
+        blob = bestBlob;
+        q = bestQ;
+      } else {
+        // Even lowest JPEG quality (0.15) exceeded target: step down dimensions 0.85x per pass (up to 6 passes)
+        q = 0.15;
+        blob = await canvasBlob(canvas, "image/jpeg", 0.15);
+        for (let pass = 1; pass <= 6 && blob.size > targetBytes; pass += 1) {
+          const scale = Math.pow(0.85, pass);
+          drawToCanvasType(w * scale, h * scale);
+          const minQBlob = await canvasBlob(canvas, "image/jpeg", 0.15);
+          if (minQBlob.size < blob.size) blob = minQBlob;
+          if (minQBlob.size <= targetBytes) {
+            // Refine quality slightly upward at this smaller dimension to stay close under target
+            let sLow = 0.15;
+            let sHigh = 0.75;
+            let sBest = minQBlob;
+            let sBestQ = 0.15;
+            for (let j = 0; j < 4; j += 1) {
+              const sMid = Number(((sLow + sHigh) / 2).toFixed(3));
+              const sCand = await canvasBlob(canvas, "image/jpeg", sMid);
+              if (sCand.size <= targetBytes) {
+                sBest = sCand;
+                sBestQ = sMid;
+                sLow = sMid;
+              } else {
+                sHigh = sMid;
+              }
+            }
+            blob = sBest;
+            q = sBestQ;
+            break;
+          }
+        }
       }
     }
     const ext = encodeType.split("/")[1].replace("jpeg", "jpg");
@@ -1259,7 +1315,11 @@
     try {
       const quality = Number($("compress-quality").value) / 100;
       const mimeType = $("compress-format").value;
-      const targetKb = Number($("compress-target").value) || 0;
+      const rawTarget = Number($("compress-target").value);
+      const targetKb = Number.isFinite(rawTarget) && rawTarget > 0 ? Math.min(2000, Math.max(5, Math.round(rawTarget))) : 0;
+      if (targetKb > 0 && String(targetKb) !== $("compress-target").value) {
+        $("compress-target").value = String(targetKb);
+      }
       if (files.length === 1) {
         const res = await compressOneFile(files[0], quality, mimeType, targetKb);
         const afterUrl = createObjectUrl(res.blob);
@@ -1275,7 +1335,7 @@
         }
         await download(res.blob, compressFilename, { tool: "Photo Compressor", origSize: files[0].size });
         const targetMsg = targetKb ? ` · target ${targetKb} KB ${res.blob.size <= targetKb * 1024 ? "met ✓" : "(closest possible)"}` : "";
-        status("compress-status", `${bytes(files[0].size)} → ${bytes(res.blob.size)} at ${res.usedQuality}% quality${targetMsg}.`);
+        status("compress-status", `Original: ${bytes(files[0].size)} → Compressed: ${bytes(res.blob.size)} (${res.usedQuality}% quality${targetMsg}).`);
       } else {
         status("compress-status", "Loading ZIP support…");
         await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", () => typeof window.JSZip === "function");
