@@ -314,8 +314,37 @@
   }
   window.TrimDockToast = showToast;
 
+  function stripMimeParams(mime) {
+    return String(mime || "").split(";")[0].trim().toLowerCase();
+  }
+
+  function matchFilenameExtension(filename, cleanMime) {
+    const extMap = {
+      "video/webm": "webm",
+      "video/mp4": "mp4",
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "application/pdf": "pdf",
+      "image/webp": "webp",
+      "image/gif": "gif",
+      "video/quicktime": "mov",
+      "audio/wav": "wav",
+      "application/zip": "zip"
+    };
+    const desiredExt = extMap[cleanMime];
+    if (!desiredExt) return filename;
+    const dotIdx = filename.lastIndexOf(".");
+    if (dotIdx > 0) {
+      const currentExt = filename.slice(dotIdx + 1).toLowerCase();
+      if (currentExt === desiredExt) return filename;
+      return `${filename.slice(0, dotIdx)}.${desiredExt}`;
+    }
+    return `${filename}.${desiredExt}`;
+  }
+
   function guessMimeType(filename, blobType) {
-    if (blobType && blobType !== "application/octet-stream") return blobType;
+    const cleanBlobType = stripMimeParams(blobType);
+    if (cleanBlobType && cleanBlobType !== "application/octet-stream") return cleanBlobType;
     const ext = String(filename || "").toLowerCase().split(".").pop();
     const map = {
       mp4: "video/mp4",
@@ -330,7 +359,7 @@
       wav: "audio/wav",
       zip: "application/zip"
     };
-    return map[ext] || blobType || "application/octet-stream";
+    return map[ext] || cleanBlobType || "application/octet-stream";
   }
 
   async function shareExportBlob(blob, filename, title) {
@@ -339,31 +368,40 @@
       return { shared: false, empty: true };
     }
     const cleanName = sanitizeFilename(filename);
-    const mimeType = guessMimeType(cleanName, blob.type);
-    const shareTitle = title || cleanName;
+    const cleanMime = stripMimeParams(guessMimeType(cleanName, blob.type)) || "application/octet-stream";
+    const matchedFilename = matchFilenameExtension(cleanName, cleanMime);
+    const shareTitle = title || matchedFilename;
     try {
-      const file = new File([blob], cleanName, { type: mimeType });
-      if (
-        typeof navigator !== "undefined" &&
-        typeof navigator.canShare === "function" &&
-        typeof navigator.share === "function" &&
-        navigator.canShare({ files: [file] })
-      ) {
-        await navigator.share({
-          files: [file],
-          title: shareTitle,
-          text: "Made offline with TrimDock"
-        });
-        return { shared: true, filename: cleanName };
+      const cleanBlob = new Blob([blob], { type: cleanMime });
+      const file = new File([cleanBlob], matchedFilename, { type: cleanMime });
+      if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
+        showToast("File sharing isn't supported on this device — use Download instead.");
+        return { shared: false, unsupported: true, filename: matchedFilename, mime: cleanMime };
       }
-      showToast("File sharing isn't supported on this device — use Download instead.");
-      return { shared: false, unsupported: true, filename: cleanName };
+      const shareData = { files: [file], title: shareTitle };
+      if (typeof navigator.canShare === "function" && navigator.canShare(shareData) === false) {
+        console.warn("TrimDock share skipped: navigator.canShare returned false", {
+          filename: matchedFilename,
+          mime: cleanMime,
+          size: cleanBlob.size
+        });
+        showToast(`Can't share ${cleanMime} files here — use Download instead.`);
+        return { shared: false, unsupported: true, filename: matchedFilename, mime: cleanMime };
+      }
+      await navigator.share(shareData);
+      return { shared: true, filename: matchedFilename, mime: cleanMime };
     } catch (error) {
       if (error && error.name === "AbortError") {
-        return { shared: false, cancelled: true, filename: cleanName };
+        return { shared: false, cancelled: true, filename: matchedFilename, mime: cleanMime };
       }
-      showToast("Could not open share sheet — use Download instead.");
-      return { shared: false, error: true, filename: cleanName };
+      console.error("TrimDock share failed:", error, {
+        filename: matchedFilename,
+        mime: cleanMime,
+        originalType: blob.type
+      });
+      const reason = (error && (error.name || error.message)) ? `${error.name || "Error"} (${cleanMime})` : cleanMime;
+      showToast(`Share failed: ${reason} — use Download instead.`);
+      return { shared: false, error: true, filename: matchedFilename, mime: cleanMime };
     }
   }
   window.shareExportBlob = shareExportBlob;

@@ -296,6 +296,19 @@
         0 14px 32px rgba(126, 78, 224, .24);
     }
     .preset.active strong { color: #d8c3ff; }
+    .preset:disabled, .preset.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .preset-hint {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    .preset-hint[hidden] { display: none; }
     .custom-row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
     .custom-input-wrap {
       display: flex;
@@ -1085,6 +1098,7 @@
               <button type="button" class="preset" data-seconds="60" aria-pressed="false"><strong>60 sec</strong><span>Stories</span></button>
               <button type="button" class="preset" data-seconds="custom" aria-pressed="false"><strong>Custom</strong><span>Your length</span></button>
             </div>
+            <p class="preset-hint" id="preset-hint" hidden></p>
             <div class="custom-row" id="custom-row" hidden style="display:none;">
               <label class="custom-input-wrap" for="custom-seconds">
                 <input id="custom-seconds" type="number" min="1" max="3600" step="1" placeholder="Enter seconds" aria-label="Custom clip length in seconds">
@@ -1941,6 +1955,7 @@
       let generatedClips = [];
       let jsZipPromise = null;
 
+      const presetHint = document.getElementById("preset-hint");
       function syncPresetUI(value) {
         const isPreset = value === 15 || value === 30 || value === 60;
         document.querySelectorAll(".preset").forEach((preset) => {
@@ -1955,6 +1970,57 @@
         } else {
           customRow.hidden = true;
           customRow.style.display = "none";
+        }
+      }
+
+      function updatePresetAvailability(durationSeconds) {
+        const hasDuration = Number.isFinite(durationSeconds) && durationSeconds > 0;
+        const maxWhole = hasDuration ? Math.floor(durationSeconds) : Infinity;
+        let disabledCount = 0;
+        let activeWasDisabled = false;
+
+        document.querySelectorAll(".preset").forEach((preset) => {
+          const raw = preset.dataset.seconds;
+          if (raw === "custom") {
+            preset.disabled = false;
+            preset.classList.remove("disabled");
+            preset.removeAttribute("aria-disabled");
+            return;
+          }
+          const seconds = Number(raw);
+          const shouldDisable = hasDuration && seconds >= maxWhole;
+          preset.disabled = shouldDisable;
+          preset.classList.toggle("disabled", shouldDisable);
+          preset.setAttribute("aria-disabled", String(shouldDisable));
+          if (shouldDisable) {
+            disabledCount += 1;
+            if (preset.classList.contains("active") || chunkSeconds === seconds) {
+              activeWasDisabled = true;
+            }
+          }
+        });
+
+        if (activeWasDisabled) {
+          const fallback = Math.max(1, maxWhole > 1 ? Math.min(chunkSeconds, maxWhole - 1) : 1);
+          chunkSeconds = fallback;
+          customInput.value = String(fallback);
+          document.querySelectorAll(".preset").forEach((preset) => {
+            const active = preset.dataset.seconds === "custom";
+            preset.classList.toggle("active", active);
+            preset.setAttribute("aria-pressed", String(active));
+          });
+          customRow.hidden = false;
+          customRow.style.display = "flex";
+        }
+
+        if (presetHint) {
+          if (hasDuration && disabledCount > 0) {
+            presetHint.textContent = `Video is ${formatTime(durationSeconds)} — longer presets are disabled. Use Custom to trim/split.`;
+            presetHint.hidden = false;
+          } else {
+            presetHint.textContent = "";
+            presetHint.hidden = true;
+          }
         }
       }
       syncPresetUI(chunkSeconds);
@@ -2022,6 +2088,7 @@
         preview.classList.add("visible");
         dropZone.hidden = true;
         splitButton.disabled = true;
+        updatePresetAvailability(NaN);
         if (file.size >= WARN_VIDEO_BYTES) {
           setStatus(`Large video (${formatBytes(file.size)}). Processing may be slow on mobile devices (max 150 MB).`, false);
         }
@@ -2029,12 +2096,14 @@
 
       sourceVideo.addEventListener("loadedmetadata", () => {
         durationLabel.textContent = formatTime(sourceVideo.duration);
+        updatePresetAvailability(sourceVideo.duration);
         splitButton.disabled = !selectedFile || !Number.isFinite(sourceVideo.duration) || sourceVideo.duration <= 0;
       });
 
       sourceVideo.addEventListener("error", () => {
         if (selectedFile) {
           durationLabel.textContent = "Unavailable";
+          updatePresetAvailability(NaN);
           splitButton.disabled = true;
           setStatus("This video's codec could not be decoded by your browser. Try a supported MP4 or WebM file in a recent browser.", true);
         }
@@ -2065,7 +2134,7 @@
 
       document.querySelectorAll(".preset").forEach((button) => {
         button.addEventListener("click", () => {
-          if (isSplitting) return;
+          if (isSplitting || button.disabled) return;
           document.querySelectorAll(".preset").forEach((preset) => {
             const active = preset === button;
             preset.classList.toggle("active", active);
