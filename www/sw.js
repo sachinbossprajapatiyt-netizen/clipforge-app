@@ -1,8 +1,9 @@
-const CACHE_NAME = "trimdock-v10";
+const CACHE_NAME = "trimdock-v12";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./tools.js",
+  "./assistant.js",
   "./manifest.json",
   "./privacy.html",
   "./terms.html",

@@ -904,6 +904,323 @@
       .tool-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
       .tool-stage-bar { flex-wrap: wrap; }
     }
+
+    /* Feedback Modal & Offline Assistant Chat */
+    .footer-btn-link {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--accent);
+      font: inherit;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .footer-btn-link:hover { color: var(--text); }
+    .td-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(9, 9, 15, 0.76);
+      backdrop-filter: blur(8px);
+    }
+    .td-modal {
+      width: min(100%, 460px);
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .td-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .td-modal-head h2 { margin: 0; font-size: 18px; }
+    .td-icon-close {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface-raised);
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .td-star-row {
+      display: flex;
+      gap: 6px;
+      margin: 6px 0 10px;
+    }
+    .td-star-btn {
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface-raised);
+      color: var(--muted);
+      font-size: 20px;
+      cursor: pointer;
+      transition: transform .12s ease, border-color .15s ease, color .15s ease, background .15s ease;
+    }
+    .td-star-btn.active {
+      color: #ffd166;
+      border-color: rgba(255, 209, 102, 0.55);
+      background: rgba(255, 209, 102, 0.12);
+    }
+    .td-star-btn:active { transform: scale(0.92); }
+    .td-smart-msg {
+      padding: 10px 12px;
+      margin: 0 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface-raised);
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+    .td-smart-msg .td-inline-share {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border: 1px solid rgba(189, 156, 255, 0.45);
+      border-radius: 999px;
+      background: rgba(165, 119, 255, 0.16);
+      color: #ede4ff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #fb-message {
+      width: 100%;
+      min-height: 92px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface-raised);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      resize: vertical;
+    }
+    .td-chat-fab {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 45;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 48px;
+      padding: 0 15px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      background: linear-gradient(135deg, #8b5cf6, #585cff);
+      color: #ffffff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(88, 92, 255, 0.42);
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .td-chat-fab:active { transform: scale(0.95); }
+    @media (max-width: 760px) {
+      .td-chat-fab {
+        bottom: calc(82px + env(safe-area-inset-bottom));
+        right: 14px;
+      }
+    }
+    .td-chat-sheet {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 0 16px max(16px, env(safe-area-inset-bottom));
+    }
+    .td-chat-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 9, 15, 0.62);
+      backdrop-filter: blur(5px);
+    }
+    .td-chat-panel {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      width: min(100%, 430px);
+      height: min(82dvh, 620px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      background: var(--surface);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68);
+      overflow: hidden;
+    }
+    @media (max-width: 600px) {
+      .td-chat-sheet { padding: 0; justify-content: center; }
+      .td-chat-panel {
+        width: 100%;
+        height: min(85dvh, 640px);
+        border-radius: 20px 20px 0 0;
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+    }
+    .td-chat-head {
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(25, 25, 37, 0.96);
+    }
+    .td-chat-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .td-chat-title { margin: 0; font-size: 15px; font-weight: 700; }
+    .td-chat-sub { margin: 2px 0 0; font-size: 11px; color: var(--mint); }
+    .td-chat-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 9px;
+    }
+    .td-pill-row { display: flex; flex-wrap: wrap; gap: 4px; }
+    .td-mini-chip {
+      padding: 4px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-raised);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .td-mini-chip.active {
+      border-color: var(--accent);
+      background: rgba(165, 119, 255, 0.22);
+      color: var(--text);
+    }
+    .td-chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .td-msg {
+      max-width: 88%;
+      padding: 9px 12px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .td-msg.bot {
+      align-self: flex-start;
+      background: var(--surface-raised);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+    .td-msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #7c4dff, #585cff);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+    .td-msg.closing {
+      background: rgba(144, 231, 194, 0.08);
+      border-color: rgba(144, 231, 194, 0.28);
+    }
+    .td-msg-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .td-msg-btn {
+      padding: 6px 10px;
+      border: 1px solid rgba(189, 156, 255, 0.45);
+      border-radius: 999px;
+      background: rgba(165, 119, 255, 0.18);
+      color: #ede4ff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .td-msg-btn.primary {
+      background: linear-gradient(135deg, #8b5cf6, #585cff);
+      border-color: transparent;
+      color: #ffffff;
+    }
+    .td-chat-chips {
+      display: flex;
+      gap: 6px;
+      padding: 7px 12px;
+      overflow-x: auto;
+      border-top: 1px solid var(--line);
+      background: rgba(20, 20, 30, 0.9);
+    }
+    .td-quick-chip {
+      flex: 0 0 auto;
+      padding: 5px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-raised);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .td-quick-chip:hover { border-color: var(--accent); }
+    .td-chat-form {
+      display: flex;
+      gap: 8px;
+      padding: 9px 12px 11px;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .td-chat-form input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface-raised);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+    }
+    .td-chat-send {
+      padding: 0 14px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #8b5cf6, #585cff);
+      color: #ffffff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -951,7 +1268,7 @@
         Video · Photo · PDF · Quick Utilities
       </div>
       <h1>Make more.<br><span class="highlight">Keep it yours.</span></h1>
-      <p class="hero-copy">A fast, private toolkit for video, photos, PDFs, passport sheets and AI-powered edits. Choose a tool to get started — your files stay on your device.</p>
+      <p class="hero-copy">A fast, private toolkit for video, photos, PDFs, passport sheets and fast offline edits. Choose a tool to get started — your files stay on your device.</p>
     </section>
 
     <section class="tool-group" id="video-tools" aria-labelledby="video-tools-heading">
@@ -1572,6 +1889,7 @@
           <label>QR type
             <select id="qr-mode">
               <option value="url">URL / Website</option>
+              <option value="video">Video Link (Drive / YouTube)</option>
               <option value="upi">UPI Payment ID</option>
               <option value="whatsapp">WhatsApp Number</option>
               <option value="text">Plain Text</option>
@@ -1585,6 +1903,13 @@
         <label class="field" id="qr-url-field" style="margin-top:12px;">Website URL
           <input id="qr-url" type="text" maxlength="200" placeholder="https://example.com">
         </label>
+
+        <div id="qr-video-field" hidden style="margin-top:12px;">
+          <p class="hint" style="margin:0 0 8px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-raised); font-size:12px; color:var(--muted);">A QR code holds only ~3 KB of data, so videos can't fit directly inside. Upload to Google Drive (Anyone with link) or YouTube (Unlisted) and paste the link below.</p>
+          <label class="field">Video Link (http:// or https://)
+            <input id="qr-video-url" type="url" maxlength="240" placeholder="https://drive.google.com/file/d/... or https://youtu.be/...">
+          </label>
+        </div>
 
         <div class="tool-fields" id="qr-upi-field" hidden>
           <label>UPI ID (e.g. name@okaxis)<input id="qr-upi-id" type="text" maxlength="80" placeholder="name@upi"></label>
@@ -1658,7 +1983,7 @@
           <summary>How do I download all clips at once?</summary>
           <p>After splitting, choose Download All (ZIP). JSZip is loaded from jsDelivr only when you request a ZIP; individual clip downloads do not need it.</p>
         </details>
-        <details>
+        <details hidden>
           <summary>Does the AI background remover work offline?</summary>
           <p>The segmentation engine and model download only when you open the AI tool. After download it runs locally; first use requires an internet connection.</p>
         </details>
@@ -1687,8 +2012,115 @@
       <a href="terms.html">Terms</a>
       <a href="mailto:sachinbossprajapatiyt@gmail.com">Contact</a>
       <a href="mailto:sachinbossprajapatiyt@gmail.com?subject=TrimDock%20Feedback%20%2F%20Bug%20Report">Feedback</a>
+      <button type="button" class="footer-btn-link" id="open-feedback-btn">Rate &amp; Suggest</button>
     </nav>
   </footer>
+
+  <!-- Offline Review & Suggestion Modal -->
+  <div class="td-modal-backdrop" id="td-feedback-modal" role="dialog" aria-modal="true" aria-labelledby="fb-modal-title" hidden>
+    <div class="td-modal">
+      <div class="td-modal-head">
+        <h2 id="fb-modal-title">Rate &amp; Suggest</h2>
+        <button type="button" class="td-icon-close" id="fb-close" aria-label="Close feedback modal">&times;</button>
+      </div>
+      <div class="field">
+        <span>Your Rating</span>
+        <div class="td-star-row" id="fb-stars" role="group" aria-label="Star rating">
+          <button type="button" class="td-star-btn" data-star="1" aria-label="1 star">&#9733;</button>
+          <button type="button" class="td-star-btn" data-star="2" aria-label="2 stars">&#9733;</button>
+          <button type="button" class="td-star-btn" data-star="3" aria-label="3 stars">&#9733;</button>
+          <button type="button" class="td-star-btn" data-star="4" aria-label="4 stars">&#9733;</button>
+          <button type="button" class="td-star-btn" data-star="5" aria-label="5 stars">&#9733;</button>
+        </div>
+      </div>
+      <div class="td-smart-msg" id="fb-smart-msg" hidden></div>
+      <div class="tool-fields" style="margin-bottom:10px;">
+        <label>Type
+          <select id="fb-type">
+            <option value="Bug / Problem">Bug / Problem</option>
+            <option value="New Feature">New Feature</option>
+            <option value="Improvement">Improvement</option>
+            <option value="General Review" selected>General Review</option>
+          </select>
+        </label>
+        <label>Tool
+          <select id="fb-tool">
+            <option value="General App">General App</option>
+            <option value="Video Splitter">Video Splitter</option>
+            <option value="Custom Range Cut">Custom Range Cut</option>
+            <option value="Speed, Mute &amp; Audio">Speed, Mute &amp; Audio</option>
+            <option value="Frame Grabber">Frame Grabber</option>
+            <option value="Resize, Rotate &amp; Compress">Resize, Rotate &amp; Compress</option>
+            <option value="Short Video to GIF">Short Video to GIF</option>
+            <option value="Photo Compressor (KB)">Photo Compressor (KB)</option>
+            <option value="Photo Format Converter">Photo Format Converter</option>
+            <option value="Social &amp; DP Cropper">Social &amp; DP Cropper</option>
+            <option value="Thumbnail &amp; Watermark Editor">Thumbnail &amp; Watermark Editor</option>
+            <option value="Image to PDF">Image to PDF</option>
+            <option value="Passport Photo Sheet">Passport Photo Sheet</option>
+            <option value="QR Code Maker">QR Code Maker</option>
+            <option value="TrimDock Assistant">TrimDock Assistant</option>
+          </select>
+        </label>
+      </div>
+      <label class="field" style="margin-bottom:10px;">Your message or idea
+        <textarea id="fb-message" maxlength="1200" placeholder="Tell us what you liked, what broke, or what feature you want next..."></textarea>
+      </label>
+      <div class="tool-actions">
+        <button type="button" class="primary-button" id="fb-submit" style="margin-top:0;">Send via Email</button>
+        <button type="button" class="tool-secondary" id="fb-copy">Copy Feedback</button>
+      </div>
+      <p class="tool-status" id="fb-status" role="status"></p>
+    </div>
+  </div>
+
+  <!-- Smart Offline TrimDock Assistant -->
+  <button type="button" class="td-chat-fab" id="td-chat-fab" aria-label="Open TrimDock Assistant">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span>Assistant</span>
+  </button>
+
+  <div class="td-chat-sheet" id="td-chat-sheet" role="dialog" aria-modal="true" aria-labelledby="td-chat-title" hidden>
+    <div class="td-chat-backdrop" id="td-chat-backdrop"></div>
+    <div class="td-chat-panel">
+      <div class="td-chat-head">
+        <div class="td-chat-title-row">
+          <div>
+            <h2 class="td-chat-title" id="td-chat-title">TrimDock Assistant</h2>
+            <p class="td-chat-sub">Offline Smart Guide · 100% on your phone</p>
+          </div>
+          <button type="button" class="td-icon-close" id="td-chat-close" aria-label="Close assistant">&times;</button>
+        </div>
+        <div class="td-chat-controls">
+          <div class="td-pill-row" id="td-lang-pills" role="group" aria-label="Language">
+            <button type="button" class="td-mini-chip" data-lang="en">EN</button>
+            <button type="button" class="td-mini-chip active" data-lang="hinglish">Hinglish</button>
+            <button type="button" class="td-mini-chip" data-lang="hi">&#2361;&#2367;&#2306;&#2342;&#2368;</button>
+            <button type="button" class="td-mini-chip" data-lang="mr">&#2350;&#2352;&#2366;&#2336;&#2368;</button>
+            <button type="button" class="td-mini-chip" data-lang="es">ES</button>
+          </div>
+          <div class="td-pill-row" id="td-voice-pills" role="group" aria-label="Voice">
+            <button type="button" class="td-mini-chip" data-voice="male">Male</button>
+            <button type="button" class="td-mini-chip" data-voice="female">Female</button>
+            <button type="button" class="td-mini-chip active" data-voice="off">Off</button>
+          </div>
+        </div>
+      </div>
+      <div class="td-chat-messages" id="td-chat-messages" aria-live="polite"></div>
+      <div class="td-chat-chips" id="td-chat-chips">
+        <button type="button" class="td-quick-chip" data-query="Photo 50 KB">Photo 50 KB</button>
+        <button type="button" class="td-quick-chip" data-query="Split video 30s">Split video 30s</button>
+        <button type="button" class="td-quick-chip" data-query="Merge PDF">Merge PDF</button>
+        <button type="button" class="td-quick-chip" data-query="Video QR">Video QR</button>
+        <button type="button" class="td-quick-chip" data-query="Mute video">Mute video</button>
+        <button type="button" class="td-quick-chip" data-query="Suggest / Feedback">Suggest / Feedback</button>
+      </div>
+      <form class="td-chat-form" id="td-chat-form">
+        <input type="text" id="td-chat-input" maxlength="160" placeholder="Ask anything (e.g. photo 50kb, split 30s, video qr)..." autocomplete="off">
+        <button type="submit" class="td-chat-send">Send</button>
+      </form>
+    </div>
+  </div>
 
   <nav class="mobile-dock" id="mobile-dock" aria-label="Mobile quick navigation">
     <button type="button" class="dock-btn active" data-dock-target="home" aria-label="Home">
@@ -1898,6 +2330,7 @@
   </script>
 
   <script src="tools.js" defer></script>
+  <script src="assistant.js" defer></script>
   <script>
     (() => {
       const fileInput = document.getElementById("file-input");

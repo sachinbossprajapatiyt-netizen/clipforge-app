@@ -1,0 +1,648 @@
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const SHARE_URL = "https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/index.html";
+  const FEEDBACK_EMAIL = "sachinbossprajapatiyt@gmail.com";
+
+  function loadPref(k, fb) {
+    try { const v = localStorage.getItem(`cf_${k}`); return v !== null ? v : fb; } catch (_e) { return fb; }
+  }
+  function savePref(k, v) {
+    try { localStorage.setItem(`cf_${k}`, String(v)); } catch (_e) {}
+  }
+
+  async function shareTrimDockApp(onDone) {
+    const shareData = {
+      title: "TrimDock — Fast Offline Video, Photo, PDF & QR Toolkit",
+      text: "Check out TrimDock: fast, 100% offline video splitter, photo KB compressor, PDF & QR tools!",
+      url: SHARE_URL
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        if (onDone) onDone("Thanks for sharing TrimDock!");
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(SHARE_URL);
+      if (onDone) onDone("TrimDock link copied! Share it with friends.");
+    } catch (_e) {
+      const inp = document.createElement("input");
+      inp.value = SHARE_URL;
+      document.body.append(inp);
+      inp.select();
+      try { document.execCommand("copy"); if (onDone) onDone("TrimDock link copied!"); } catch (_e2) {
+        if (onDone) onDone(SHARE_URL);
+      }
+      inp.remove();
+    }
+  }
+  window.shareTrimDockApp = shareTrimDockApp;
+
+  // --- 1. Offline Review & Suggestion Modal ---
+  const fbModal = $("td-feedback-modal");
+  const fbClose = $("fb-close");
+  const fbStars = Array.from(document.querySelectorAll("#fb-stars .td-star-btn"));
+  const fbSmartMsg = $("fb-smart-msg");
+  const fbType = $("fb-type");
+  const fbTool = $("fb-tool");
+  const fbMessage = $("fb-message");
+  const fbSubmit = $("fb-submit");
+  const fbCopy = $("fb-copy");
+  const fbStatus = $("fb-status");
+  let selectedStars = 0;
+
+  function setFbStatus(msg, err) {
+    if (!fbStatus) return;
+    fbStatus.textContent = msg;
+    fbStatus.classList.toggle("error", Boolean(err));
+  }
+
+  function renderStars(count) {
+    selectedStars = count;
+    fbStars.forEach((btn) => {
+      const val = Number(btn.dataset.star || 0);
+      btn.classList.toggle("active", val <= count);
+      btn.setAttribute("aria-pressed", String(val <= count));
+    });
+    if (!fbSmartMsg) return;
+    if (count === 0) {
+      fbSmartMsg.hidden = true;
+      fbSmartMsg.innerHTML = "";
+      return;
+    }
+    fbSmartMsg.hidden = false;
+    if (count <= 3) {
+      fbSmartMsg.textContent = "Kahan problem aayi? Batao, hum next update mein fix karenge.";
+    } else {
+      fbSmartMsg.innerHTML = "";
+      const p = document.createElement("div");
+      p.textContent = "Shukriya! Agar pasand aaya to friends ko bhi share kar sakte ho.";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "td-inline-share";
+      btn.textContent = "Share TrimDock";
+      btn.addEventListener("click", () => shareTrimDockApp((m) => setFbStatus(m)));
+      fbSmartMsg.append(p, btn);
+    }
+  }
+
+  function buildFeedbackText() {
+    const stars = selectedStars > 0 ? `${selectedStars}★` : "5★";
+    const type = fbType ? fbType.value : "General Review";
+    const tool = fbTool ? fbTool.value : "General App";
+    const msg = (fbMessage && fbMessage.value.trim()) || "(No additional message)";
+    const subject = `[TrimDock Feedback] ${stars} - ${type} - ${tool}`;
+    const body = `Rating: ${stars} (${selectedStars || 5}/5)\nType: ${type}\nTool: ${tool}\nApp: TrimDock v3.5.0\n\nMessage:\n${msg}`;
+    return { subject, body };
+  }
+
+  function openFeedbackModal(defaultTool) {
+    if (!fbModal) return;
+    if (defaultTool && fbTool) {
+      const match = Array.from(fbTool.options).find((o) => o.value.toLowerCase().includes(defaultTool.toLowerCase()));
+      if (match) fbTool.value = match.value;
+    }
+    setFbStatus("");
+    fbModal.hidden = false;
+  }
+  window.openTrimDockFeedback = openFeedbackModal;
+
+  if ($("open-feedback-btn")) {
+    $("open-feedback-btn").addEventListener("click", () => openFeedbackModal());
+  }
+  if (fbClose) fbClose.addEventListener("click", () => { fbModal.hidden = true; });
+  if (fbModal) {
+    fbModal.addEventListener("click", (e) => { if (e.target === fbModal) fbModal.hidden = true; });
+  }
+  fbStars.forEach((btn) => {
+    btn.addEventListener("click", () => renderStars(Number(btn.dataset.star || 0)));
+  });
+  if (fbSubmit) {
+    fbSubmit.addEventListener("click", () => {
+      if (selectedStars === 0) renderStars(5);
+      const { subject, body } = buildFeedbackText();
+      const mailto = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailto;
+      setFbStatus("Opening your email app with pre-filled feedback...");
+    });
+  }
+  if (fbCopy) {
+    fbCopy.addEventListener("click", async () => {
+      const { subject, body } = buildFeedbackText();
+      const full = `Subject: ${subject}\n\n${body}`;
+      try {
+        await navigator.clipboard.writeText(full);
+        setFbStatus("Feedback copied! Paste it into Gmail anytime.");
+      } catch (_e) {
+        setFbStatus("Could not copy automatically. Use Send via Email.", true);
+      }
+    });
+  }
+
+  // --- 2. Smart Offline TrimDock Assistant ---
+  const chatFab = $("td-chat-fab");
+  const chatSheet = $("td-chat-sheet");
+  const chatBackdrop = $("td-chat-backdrop");
+  const chatClose = $("td-chat-close");
+  const chatMsgs = $("td-chat-messages");
+  const chatForm = $("td-chat-form");
+  const chatInput = $("td-chat-input");
+  const langPills = Array.from(document.querySelectorAll("#td-lang-pills .td-mini-chip"));
+  const voicePills = Array.from(document.querySelectorAll("#td-voice-pills .td-mini-chip"));
+  const quickChips = Array.from(document.querySelectorAll("#td-chat-chips .td-quick-chip"));
+
+  let currentLang = loadPref("chat_lang", "hinglish");
+  if (!["en", "hinglish", "hi", "mr", "es"].includes(currentLang)) currentLang = "hinglish";
+  let currentVoice = loadPref("chat_voice", "off");
+  if (!["male", "female", "off"].includes(currentVoice)) currentVoice = "off";
+  let closingIdx = 0;
+  let guideCount = 0;
+  let lastBotText = "";
+
+  const g = (m, f) => (currentVoice === "female" ? f : m);
+
+  const COPY = {
+    hinglish: {
+      welcome: () => `Namaste! 👋 Main TrimDock Assistant hoon — 100% offline, aapke phone par! Batao aaj kya edit karna hai? 😊`,
+      folder: () => `Theek hai bhai! 📁 Main aapke liye folder khol ${g("raha hoon", "rahi hoon")} — apna file select karke daal sakte ho, phir edit karke nikaal sakte ho.`,
+      compress: (kb) => kb ? `Photo ko ${kb} KB mein compress karne ke liye Photo Compressor khol ${g("raha hoon", "rahi hoon")}! 📸` : `Photo Compressor khol ${g("raha hoon", "rahi hoon")} — exact KB set karke compress kar sakte ho! 📸`,
+      splitter: (sec) => sec ? `Video ko ${sec}s clips mein split karne ke liye Video Splitter khol ${g("raha hoon", "rahi hoon")}! 🎬` : `Video Splitter khol ${g("raha hoon", "rahi hoon")} — 15s, 30s, 60s ya custom clips bana sakte ho! 🎬`,
+      trim: () => `Custom Range Cut khol ${g("raha hoon", "rahi hoon")} — start aur end time set karke video trim karo! ✂️`,
+      audio: () => `Speed, Mute & Audio tool khol ${g("raha hoon", "rahi hoon")} — video mute, speed change ya audio extract kar sakte ho! 🔇`,
+      frames: () => `Frame Grabber khol ${g("raha hoon", "rahi hoon")} — video se HD screenshot/frame save kar sakte ho! 🖼️`,
+      resize: () => `Resize, Rotate & Compress tool khol ${g("raha hoon", "rahi hoon")}! 📐`,
+      gif: () => `Short Video to GIF tool khol ${g("raha hoon", "rahi hoon")}! 🎞️`,
+      pdf: () => `Image to PDF tool khol ${g("raha hoon", "rahi hoon")} — photos ko merge karke clean PDF banao! 📄`,
+      passport: () => `Passport Photo Sheet tool khol ${g("raha hoon", "rahi hoon")} — A4/4×6 sheet ready karo! 🪪`,
+      crop: () => `Social & DP Cropper khol ${g("raha hoon", "rahi hoon")} — 9:16, 1:1, 4:5 ratios ke saath! 🖼️`,
+      convert: () => `Photo Format Converter khol ${g("raha hoon", "rahi hoon")} — JPG, PNG, WEBP mein convert karo! 🔄`,
+      editor: () => `Thumbnail & Watermark Editor khol ${g("raha hoon", "rahi hoon")}! ✍️`,
+      qr: (isVid) => isVid
+        ? `QR Maker ko Video Link mode mein khol ${g("raha hoon", "rahi hoon")}! 🎥 Drive ya YouTube Unlisted link paste karke scannable QR banao.`
+        : `Offline QR Code Maker khol ${g("raha hoon", "rahi hoon")} — URL, Video Link, UPI ya WhatsApp QR banao! 📱`,
+      bg: () => `Background Remover abhi improve kiya ja raha hai — future update mein wapas aayega! 🛠️ Tab tak Photo Compressor, Cropper ya PDF tools use kar sakte ho. 😊`,
+      feedback: () => `Kya app mein kuch changes chahiye? 😊 Main suggestion box khol ${g("raha hoon", "rahi hoon")} — idea sahi raha to jaldi add kiya jayega! 🚀`,
+      fallback: () => `Main aapki video split, photo KB compress, PDF merge, mute/trim ya Video QR banane mein madad kar sakta hoon! Neeche chips tap karo ya likho. 😊`,
+      openFolderBtn: "Open Folder & Select File",
+      shareBtn: "Share TrimDock",
+      feedbackBtn: "Send Feedback",
+      closings: [
+        () => "Agar aapko ye app achcha laga to apne friends ke saath bhi share kar sakte ho! 🙌",
+        () => `Agli baar kab aaoge? 😊 Main yahin ${g("milunga", "milungi")}!`,
+        () => "YouTube channel ya Instagram page hai? TrimDock ko review/promote kar sakte ho — logon ke kaam aayega aur aapke views & engagement bhi badh sakte hain! 🎬"
+      ]
+    },
+    en: {
+      welcome: () => "Hi! 👋 I'm TrimDock Assistant — 100% offline on your phone. What would you like to edit today? 😊",
+      folder: () => "Sure thing! 📁 I'm opening your file picker — select your file, edit locally, and export right away.",
+      compress: (kb) => kb ? `Opening Photo Compressor with ${kb} KB pre-selected! 📸` : "Opening Photo Compressor — hit any exact KB target offline! 📸",
+      splitter: (sec) => sec ? `Opening Video Splitter set to ${sec}s clips! 🎬` : "Opening Video Splitter — split into 15s, 30s, 60s or custom clips! 🎬",
+      trim: () => "Opening Custom Range Cut — pick exact start & end times! ✂️",
+      audio: () => "Opening Speed, Mute & Audio — mute, change speed, or extract audio! 🔇",
+      frames: () => "Opening Frame Grabber — save crisp JPG/PNG snapshots from video! 🖼️",
+      resize: () => "Opening Resize, Rotate & Compress! 📐",
+      gif: () => "Opening Short Video to GIF! 🎞️",
+      pdf: () => "Opening Image to PDF — combine & reorder photos into one PDF! 📄",
+      passport: () => "Opening Passport Photo Sheet — A4 or 4×6 printable sheets! 🪪",
+      crop: () => "Opening Social & DP Cropper! 🖼️",
+      convert: () => "Opening Photo Format Converter (JPG/PNG/WEBP)! 🔄",
+      editor: () => "Opening Thumbnail & Watermark Editor! ✍️",
+      qr: (isVid) => isVid
+        ? "Opening QR Maker in Video Link mode! 🎥 Paste your Google Drive or YouTube Unlisted link."
+        : "Opening Offline QR Code Maker — URLs, Video Links, UPI, WhatsApp & text! 📱",
+      bg: () => "Background Remover is currently being improved and will return in a future update! 🛠️ Meanwhile, try our Photo, Video, PDF & QR tools. 😊",
+      feedback: () => "Want to suggest a change or report a bug? 😊 Opening the suggestion box — great ideas get added fast! 🚀",
+      fallback: () => "I can help you compress photos to KB, split/mute/trim videos, merge PDFs, or make Video QRs — all 100% offline! Tap a chip below. 😊",
+      openFolderBtn: "Open Folder & Select File",
+      shareBtn: "Share TrimDock",
+      feedbackBtn: "Send Feedback",
+      closings: [
+        () => "If you liked TrimDock, feel free to share it with your friends! 🙌",
+        () => "When are you visiting next? 😊 I'll be right here!",
+        () => "Run a YouTube channel or Instagram page? Review or feature TrimDock — it helps people edit offline and can boost your views & engagement! 🎬"
+      ]
+    },
+    hi: {
+      welcome: () => "नमस्ते! 👋 मैं TrimDock Assistant हूँ — 100% ऑफलाइन, आपके फोन पर! बताइए आज क्या एडिट करना है? 😊",
+      folder: () => `ठीक है! 📁 मैं आपके लिए फोल्डर खोल ${g("रहा हूँ", "रही हूँ")} — अपनी फाइल चुनें और तुरंत एडिट करके सेव करें।`,
+      compress: (kb) => kb ? `फोटो को ${kb} KB में कंप्रेस करने के लिए Photo Compressor खोल ${g("रहा हूँ", "रही हूँ")}! 📸` : `Photo Compressor खोल ${g("रहा हूँ", "रही हूँ")}! 📸`,
+      splitter: (sec) => sec ? `वीडियो को ${sec}s क्लिप्स में बाँटने के लिए Video Splitter खोल ${g("रहा हूँ", "रही हूँ")}! 🎬` : `Video Splitter खोल ${g("रहा हूँ", "रही हूँ")}! 🎬`,
+      trim: () => `Custom Range Cut खोल ${g("रहा हूँ", "रही हूँ")} — स्टार्ट और एंड टाइम चुनकर वीडियो काटें! ✂️`,
+      audio: () => `Speed, Mute & Audio टूल खोल ${g("रहा हूँ", "रही हूँ")}! 🔇`,
+      frames: () => `Frame Grabber खोल ${g("रहा हूँ", "रही हूँ")} — वीडियो से फोटो निकालें! 🖼️`,
+      resize: () => `Resize, Rotate & Compress टूल खोल ${g("रहा हूँ", "रही हूँ")}! 📐`,
+      gif: () => `Short Video to GIF टूल खोल ${g("रहा हूँ", "रही हूँ")}! 🎞️`,
+      pdf: () => `Image to PDF टूल खोल ${g("रहा हूँ", "रही हूँ")} — फोटो जोड़कर PDF बनाएं! 📄`,
+      passport: () => `Passport Photo Sheet टूल खोल ${g("रहा हूँ", "रही हूँ")}! 🪪`,
+      crop: () => `Social & DP Cropper खोल ${g("रहा हूँ", "रही हूँ")}! 🖼️`,
+      convert: () => `Photo Format Converter खोल ${g("रहा हूँ", "रही हूँ")}! 🔄`,
+      editor: () => `Thumbnail & Watermark Editor खोल ${g("रहा हूँ", "रही हूँ")}! ✍️`,
+      qr: (isVid) => isVid
+        ? `QR Maker को Video Link मोड में खोल ${g("रहा हूँ", "रही हूँ")}! 🎥 Drive या YouTube लिंक पेस्ट करें।`
+        : `ऑफलाइन QR Code Maker खोल ${g("रहा हूँ", "रही हूँ")}! 📱`,
+      bg: () => "Background Remover को अभी और बेहतर बनाया जा रहा है — यह आने वाले अपडेट में वापस आएगा! 🛠️",
+      feedback: () => `क्या ऐप में कुछ बदलाव चाहिए? 😊 मैं सुझाव बॉक्स खोल ${g("रहा हूँ", "रही हूँ")} — अच्छा आइडिया जल्द जोड़ा जाएगा! 🚀`,
+      fallback: () => "मैं फोटो KB कंप्रेस, वीडियो स्प्लिट/म्यूट, PDF मर्ज या Video QR बनाने में मदद कर सकता हूँ! नीचे दिए चिप्स दबाएं। 😊",
+      openFolderBtn: "Open Folder & Select File",
+      shareBtn: "Share TrimDock",
+      feedbackBtn: "Send Feedback",
+      closings: [
+        () => "अगर आपको यह ऐप पसंद आया तो अपने दोस्तों के साथ ज़रूर शेयर करें! 🙌",
+        () => `अगली बार कब आओगे? 😊 मैं यहीं ${g("मिलूँगा", "मिलूँगी")}!`,
+        () => "क्या आपका YouTube चैनल या Instagram पेज है? TrimDock का रिव्यू करें — लोगों के काम आएगा और आपके व्यूज़ भी बढ़ सकते हैं! 🎬"
+      ]
+    },
+    mr: {
+      welcome: () => "नमस्कार! 👋 मी TrimDock Assistant आहे — 100% ऑफलाइन, तुमच्या फोनवर! आज काय एडिट करायचे आहे? 😊",
+      folder: () => "नक्कीच! 📁 मी तुमच्यासाठी फोल्डर उघडत आहे — फाइल निवडा आणि लगेच एडिट करून सेव्ह करा.",
+      compress: (kb) => kb ? `फोटो ${kb} KB मध्ये कंप्रेस करण्यासाठी Photo Compressor उघडत आहे! 📸` : "Photo Compressor उघडत आहे! 📸",
+      splitter: (sec) => sec ? `व्हिडिओ ${sec}s क्लिप्समध्ये स्प्लिट करण्यासाठी Video Splitter उघडत आहे! 🎬` : "Video Splitter उघडत आहे! 🎬",
+      trim: () => "Custom Range Cut उघडत आहे — वेळ निवडून व्हिडिओ कट करा! ✂️",
+      audio: () => "Speed, Mute & Audio टूल उघडत आहे! 🔇",
+      frames: () => "Frame Grabber उघडत आहे! 🖼️",
+      resize: () => "Resize, Rotate & Compress टूल उघडत आहे! 📐",
+      gif: () => "Short Video to GIF टूल उघडत आहे! 🎞️",
+      pdf: () => "Image to PDF टूल उघडत आहे — फोटो जोडून PDF बनवा! 📄",
+      passport: () => "Passport Photo Sheet उघडत आहे! 🪪",
+      crop: () => "Social & DP Cropper उघडत आहे! 🖼️",
+      convert: () => "Photo Format Converter उघडत आहे! 🔄",
+      editor: () => "Thumbnail & Watermark Editor उघडत आहे! ✍️",
+      qr: (isVid) => isVid
+        ? "QR Maker Video Link मोडमध्ये उघडत आहे! 🎥 Drive किंवा YouTube लिंक पेस्ट करा."
+        : "ऑफलाइन QR Code Maker उघडत आहे! 📱",
+      bg: () => "Background Remover सध्या सुधारला जात आहे — पुढील अपडेटमध्ये नक्की येईल! 🛠️",
+      feedback: () => "अॅपमध्ये काही बदल हवे आहेत का? 😊 मी सजेशन बॉक्स उघडत आहे — चांगली कल्पना नक्की जोडली जाईल! 🚀",
+      fallback: () => "मी फोटो KB कंप्रेस, व्हिडिओ स्प्लिट/म्यूट, PDF मर्ज किंवा Video QR बनवण्यात मदत करू शकतो! खालील चिप्स वापरा. 😊",
+      openFolderBtn: "Open Folder & Select File",
+      shareBtn: "Share TrimDock",
+      feedbackBtn: "Send Feedback",
+      closings: [
+        () => "जर तुम्हाला हे अॅप आवडले असेल तर मित्रांसोबत नक्की शेअर करा! 🙌",
+        () => "पुन्हा कधी येणार? 😊 मी इथेच असेन!",
+        () => "तुमचे YouTube चॅनेल किंवा Instagram पेज आहे का? TrimDock चा रिव्ह्यू करा — लोकांना उपयोग होईल आणि तुमचे व्ह्यूजही वाढतील! 🎬"
+      ]
+    },
+    es: {
+      welcome: () => "¡Hola! 👋 Soy TrimDock Assistant — 100% sin conexión en tu teléfono. ¿Qué quieres editar hoy? 😊",
+      folder: () => "¡Claro! 📁 Abriendo tu selector de archivos — elige tu archivo, edita sin internet y exporta al instante.",
+      compress: (kb) => kb ? `Abriendo Compresor de Fotos en ${kb} KB! 📸` : "¡Abriendo Compresor de Fotos! 📸",
+      splitter: (sec) => sec ? `Abriendo Divisor de Video en clips de ${sec}s! 🎬` : "¡Abriendo Divisor de Video! 🎬",
+      trim: () => "¡Abriendo Corte de Rango Personalizado! ✂️",
+      audio: () => "¡Abriendo Velocidad, Silencio y Audio! 🔇",
+      frames: () => "¡Abriendo Extractor de Fotogramas! 🖼️",
+      resize: () => "¡Abriendo Redimensionar, Rotar y Comprimir! 📐",
+      gif: () => "¡Abriendo Video Corto a GIF! 🎞️",
+      pdf: () => "¡Abriendo Imagen a PDF para unir fotos! 📄",
+      passport: () => "¡Abriendo Hoja de Foto Carnet! 🪪",
+      crop: () => "¡Abriendo Recortador Social y DP! 🖼️",
+      convert: () => "¡Abriendo Convertidor de Formato de Foto! 🔄",
+      editor: () => "¡Abriendo Editor de Miniaturas y Marcas! ✍️",
+      qr: (isVid) => isVid
+        ? "¡Abriendo QR Maker en modo Enlace de Video! 🎥 Pega tu enlace de Drive o YouTube."
+        : "¡Abriendo Generador de QR sin conexión! 📱",
+      bg: () => "El Eliminador de Fondo está en mejora y volverá en una futura actualización. 🛠️ ¡Prueba nuestras otras herramientas!",
+      feedback: () => "¿Quieres sugerir una mejora o reportar un fallo? 😊 ¡Abriendo el buzón de sugerencias! 🚀",
+      fallback: () => "Puedo ayudarte a comprimir fotos a KB, dividir/silenciar videos, unir PDFs o crear QR de video — ¡100% offline! 😊",
+      openFolderBtn: "Open Folder & Select File",
+      shareBtn: "Share TrimDock",
+      feedbackBtn: "Send Feedback",
+      closings: [
+        () => "Si te gustó TrimDock, ¡compártelo con tus amigos! 🙌",
+        () => "¿Cuándo vuelves? 😊 ¡Aquí estaré!",
+        () => "¿Tienes canal de YouTube o Instagram? Haz una reseña de TrimDock — ayuda a la gente y puede subir tus vistas! 🎬"
+      ]
+    }
+  };
+
+  function t() { return COPY[currentLang] || COPY.hinglish; }
+
+  function speakText(text) {
+    if (currentVoice === "off" || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const clean = String(text || "").replace(/[\u{1F300}-\u{1FAFF}]/gu, "").trim();
+      if (!clean) return;
+      const utter = new SpeechSynthesisUtterance(clean);
+      const langPrefixes = {
+        en: ["en-in", "en-us", "en-gb", "en"],
+        hinglish: ["hi-in", "en-in", "hi", "en"],
+        hi: ["hi-in", "hi"],
+        mr: ["mr-in", "hi-in", "mr", "hi"],
+        es: ["es-es", "es-us", "es-mx", "es"]
+      }[currentLang] || ["en"];
+      utter.lang = langPrefixes[0];
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const femaleRe = /female|woman|lekha|heera|kalpana|samantha|victoria|monica|paulina|zira|swara|aria|jenny|neerja/i;
+      const maleRe = /male|man|ravi|hemant|david|mark|alex|jorge|daniel|madhur|prabhat|guy/i;
+      const genderRe = currentVoice === "female" ? femaleRe : maleRe;
+      let picked = null;
+      for (const pref of langPrefixes) {
+        const langMatches = voices.filter((v) => (v.lang || "").toLowerCase().startsWith(pref));
+        picked = langMatches.find((v) => genderRe.test(v.name)) || langMatches[0];
+        if (picked) break;
+      }
+      if (!picked && voices.length) {
+        picked = voices.find((v) => genderRe.test(v.name)) || null;
+      }
+      if (picked) utter.voice = picked;
+      utter.pitch = currentVoice === "female" ? 1.08 : 0.94;
+      utter.rate = 1.0;
+      window.speechSynthesis.speak(utter);
+    } catch (_e) {}
+  }
+
+  function addMessage(sender, text, options = {}) {
+    if (!chatMsgs) return;
+    const div = document.createElement("div");
+    div.className = `td-msg ${sender}${options.closing ? " closing" : ""}`;
+    div.textContent = text;
+    if (options.actions && options.actions.length) {
+      const row = document.createElement("div");
+      row.className = "td-msg-actions";
+      options.actions.forEach((act) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `td-msg-btn${act.primary ? " primary" : ""}`;
+        btn.textContent = act.label;
+        btn.addEventListener("click", act.onClick);
+        row.append(btn);
+      });
+      div.append(row);
+    }
+    chatMsgs.append(div);
+    chatMsgs.scrollTop = chatMsgs.scrollHeight;
+    if (sender === "bot" && !options.silent) {
+      lastBotText = text;
+      speakText(text);
+    }
+  }
+
+  function maybeShowClosing() {
+    guideCount += 1;
+    if (guideCount % 2 !== 1) return;
+    const dict = t();
+    const line = dict.closings[closingIdx % dict.closings.length]();
+    closingIdx += 1;
+    addMessage("bot", line, {
+      closing: true,
+      silent: true,
+      actions: [
+        { label: dict.shareBtn, primary: true, onClick: () => shareTrimDockApp((m) => addMessage("bot", m, { silent: true })) },
+        { label: dict.feedbackBtn, onClick: () => openFeedbackModal("TrimDock Assistant") }
+      ]
+    });
+  }
+
+  function openToolById(toolId) {
+    if (typeof window.openTrimDockTool === "function") {
+      window.openTrimDockTool(toolId);
+    } else {
+      const btn = document.querySelector(`[data-tool="${toolId}"]`);
+      if (btn) btn.click();
+    }
+  }
+
+  function triggerFolderPicker(inputId) {
+    const el = $(inputId);
+    if (!el) return false;
+    try {
+      el.click();
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function preselectCompressKb(kb) {
+    if (!kb) return;
+    const target = $("compress-target");
+    if (target) {
+      target.value = String(kb);
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    document.querySelectorAll(".kb-chip").forEach((c) => {
+      c.classList.toggle("active", c.dataset.kb === String(kb));
+    });
+  }
+
+  function preselectSplitterSec(sec) {
+    if (!sec) return;
+    const btn = document.querySelector(`#panel-splitter .preset[data-seconds="${sec}"]`);
+    if (btn) btn.click();
+  }
+
+  function handleUserQuery(raw, fromDirectTap) {
+    const q = String(raw || "").trim();
+    if (!q) return;
+    addMessage("user", q);
+    const low = q.toLowerCase();
+    const dict = t();
+
+    // 1. Background remover
+    if (/(background|\bbg\b|remove bg|eraser|backdrop)/i.test(low)) {
+      addMessage("bot", dict.bg());
+      return;
+    }
+
+    // 2. Feedback / Suggestion
+    if (/(suggest|review|feedback|bug|problem|change|rate|star|idea|feature)/i.test(low)) {
+      addMessage("bot", dict.feedback());
+      openFeedbackModal("General App");
+      maybeShowClosing();
+      return;
+    }
+
+    // 3. QR Code / Video QR
+    if (/(\bqr\b|scan|upi qr|whatsapp qr|video qr)/i.test(low)) {
+      const isVid = /(video|drive|youtube|yt|reel link)/i.test(low);
+      openToolById("qr");
+      const mode = $("qr-mode");
+      if (mode && isVid) {
+        mode.value = "video";
+        mode.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      addMessage("bot", dict.qr(isVid));
+      maybeShowClosing();
+      return;
+    }
+
+    // 4. PDF
+    if (/(pdf|merge|join|combine)/i.test(low)) {
+      openToolById("pdf");
+      guideWithFolder(dict.pdf(), "pdf-files", fromDirectTap);
+      return;
+    }
+
+    // 5. Photo Compressor (KB)
+    if (/(photo|image|pic|compress|\bkb\b|reduce|20|50|100|200)/i.test(low) && !/(passport|crop|convert|watermark|thumbnail)/i.test(low)) {
+      const kbMatch = low.match(/\b(20|50|100|200|\d{2,4})\s*(kb)?\b/);
+      const kb = kbMatch ? Math.min(2000, Math.max(5, Number(kbMatch[1]))) : null;
+      openToolById("compress");
+      if (kb) preselectCompressKb(kb);
+      guideWithFolder(dict.compress(kb), "compress-file", fromDirectTap);
+      return;
+    }
+
+    // 6. Specific Photo Tools
+    if (/(passport)/i.test(low)) {
+      openToolById("passport");
+      guideWithFolder(dict.passport(), "passport-file", fromDirectTap);
+      return;
+    }
+    if (/(crop|dp|9:16|16:9|4:5|1:1)/i.test(low)) {
+      openToolById("crop");
+      guideWithFolder(dict.crop(), "crop-file", fromDirectTap);
+      return;
+    }
+    if (/(convert|jpg|png|webp)/i.test(low)) {
+      openToolById("convert");
+      guideWithFolder(dict.convert(), "convert-file", fromDirectTap);
+      return;
+    }
+    if (/(watermark|thumbnail|text on photo)/i.test(low)) {
+      openToolById("editor");
+      guideWithFolder(dict.editor(), "editor-file", fromDirectTap);
+      return;
+    }
+
+    // 7. Specific Video Tools before general Splitter
+    if (/(custom|range|trim)/i.test(low)) {
+      openToolById("trim");
+      guideWithFolder(dict.trim(), "trim-file", fromDirectTap);
+      return;
+    }
+    if (/(mute|speed|audio|sound|volume|voice|slow|fast)/i.test(low)) {
+      openToolById("audio");
+      guideWithFolder(dict.audio(), "audio-file", fromDirectTap);
+      return;
+    }
+    if (/(frame|screenshot|snapshot|capture)/i.test(low)) {
+      openToolById("frames");
+      guideWithFolder(dict.frames(), "frame-file", fromDirectTap);
+      return;
+    }
+    if (/(gif)/i.test(low)) {
+      openToolById("gif");
+      guideWithFolder(dict.gif(), "gif-file", fromDirectTap);
+      return;
+    }
+    if (/(resize|rotate|flip)/i.test(low)) {
+      openToolById("resize");
+      guideWithFolder(dict.resize(), "resize-file", fromDirectTap);
+      return;
+    }
+
+    // 8. Video Splitter
+    if (/(video|split|cut|reel|status|shorts|15|30|60)/i.test(low)) {
+      const secMatch = low.match(/\b(15|30|60)\s*s?\b/);
+      const sec = secMatch ? secMatch[1] : null;
+      openToolById("splitter");
+      if (sec) preselectSplitterSec(sec);
+      guideWithFolder(dict.splitter(sec), "file-input", fromDirectTap);
+      return;
+    }
+
+    // 9. Fallback
+    addMessage("bot", dict.fallback());
+  }
+
+  function guideWithFolder(toolLine, inputId, fromDirectTap) {
+    const dict = t();
+    const combined = `${toolLine}\n${dict.folder()}`;
+    addMessage("bot", combined, {
+      actions: [
+        {
+          label: dict.openFolderBtn,
+          primary: true,
+          onClick: () => {
+            triggerFolderPicker(inputId);
+          }
+        }
+      ]
+    });
+    if (fromDirectTap) {
+      triggerFolderPicker(inputId);
+    }
+    maybeShowClosing();
+  }
+
+  function syncLangUI() {
+    langPills.forEach((p) => p.classList.toggle("active", p.dataset.lang === currentLang));
+  }
+  function syncVoiceUI() {
+    voicePills.forEach((p) => p.classList.toggle("active", p.dataset.voice === currentVoice));
+  }
+
+  function openChat() {
+    if (!chatSheet) return;
+    chatSheet.hidden = false;
+    if (chatMsgs && chatMsgs.children.length === 0) {
+      addMessage("bot", t().welcome(), { silent: true });
+    }
+    if (chatInput) window.setTimeout(() => chatInput.focus(), 60);
+  }
+  function closeChat() {
+    if (!chatSheet) return;
+    chatSheet.hidden = true;
+    try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (_e) {}
+  }
+
+  if (chatFab) chatFab.addEventListener("click", openChat);
+  if (chatClose) chatClose.addEventListener("click", closeChat);
+  if (chatBackdrop) chatBackdrop.addEventListener("click", closeChat);
+
+  langPills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      currentLang = pill.dataset.lang || "hinglish";
+      savePref("chat_lang", currentLang);
+      syncLangUI();
+      addMessage("bot", t().welcome());
+    });
+  });
+
+  voicePills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      currentVoice = pill.dataset.voice || "off";
+      savePref("chat_voice", currentVoice);
+      syncVoiceUI();
+      if (currentVoice === "off") {
+        try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (_e) {}
+      } else {
+        speakText(lastBotText || t().welcome());
+      }
+    });
+  });
+
+  quickChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      handleUserQuery(chip.dataset.query || chip.textContent, true);
+    });
+  });
+
+  if (chatForm) {
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = chatInput ? chatInput.value : "";
+      if (!val.trim()) return;
+      if (chatInput) chatInput.value = "";
+      handleUserQuery(val, false);
+    });
+  }
+
+  // Minimize chat sheet automatically when a user finishes picking a file in any tool
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.type === "file" && chatSheet && !chatSheet.hidden) {
+      if (e.target.files && e.target.files.length > 0) {
+        closeChat();
+      }
+    }
+  });
+
+  syncLangUI();
+  syncVoiceUI();
+})();

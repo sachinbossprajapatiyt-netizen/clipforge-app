@@ -750,6 +750,7 @@
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  window.openTrimDockTool = openTool;
 
   function handleHashRoute() {
     const id = location.hash ? location.hash.slice(1) : "";
@@ -2366,6 +2367,7 @@
     function syncQrFields() {
       const m = qrMode.value;
       $("qr-url-field").hidden = m !== "url";
+      $("qr-video-field").hidden = m !== "video";
       $("qr-upi-field").hidden = m !== "upi";
       $("qr-wa-field").hidden = m !== "whatsapp";
       $("qr-text-field").hidden = m !== "text";
@@ -2384,6 +2386,11 @@
         if (!u) throw new Error("Enter a website URL.");
         if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
         return u;
+      }
+      if (m === "video") {
+        const v = ($("qr-video-url").value || "").trim();
+        if (!/^https?:\/\/\S+/i.test(v)) throw new Error("Paste a valid video link starting with http:// or https://.");
+        return v;
       }
       if (m === "upi") {
         const pa = ($("qr-upi-id").value || "").trim();
