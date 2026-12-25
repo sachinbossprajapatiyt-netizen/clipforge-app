@@ -97,7 +97,7 @@
     const tool = fbTool ? fbTool.value : "General App";
     const msg = (fbMessage && fbMessage.value.trim()) || "(No additional message)";
     const subject = `[TrimDock Feedback] ${stars} - ${type} - ${tool}`;
-    const body = `Rating: ${stars} (${selectedStars || 5}/5)\nType: ${type}\nTool: ${tool}\nApp: TrimDock v3.5.0\n\nMessage:\n${msg}`;
+    const body = `Rating: ${stars} (${selectedStars || 5}/5)\nType: ${type}\nTool: ${tool}\nApp: TrimDock v3.6.0\n\nMessage:\n${msg}`;
     return { subject, body };
   }
 
@@ -178,7 +178,11 @@
       resize: () => `Resize, Rotate & Compress tool khol ${g("raha hoon", "rahi hoon")}! 📐`,
       gif: () => `Short Video to GIF tool khol ${g("raha hoon", "rahi hoon")}! 🎞️`,
       pdf: () => `Image to PDF tool khol ${g("raha hoon", "rahi hoon")} — photos ko merge karke clean PDF banao! 📄`,
-      passport: () => `Passport Photo Sheet tool khol ${g("raha hoon", "rahi hoon")} — A4/4×6 sheet ready karo! 🪪`,
+      passport: () => `Passport & Visa Photo Grid khol ${g("raha hoon", "rahi hoon")} — US 2×2", India 35×45mm, Exam strip & 4×6 print sheet! 🪪`,
+      exif: () => `EXIF / GPS Privacy Scrubber khol ${g("raha hoon", "rahi hoon")} — 0–100 privacy risk score check karo aur 1-tap mein metadata hatao! 🛡️`,
+      redact: () => `True Blackout PDF / KYC Redactor khol ${g("raha hoon", "rahi hoon")} — Aadhaar, PAN ya bank statement par permanent black box lagao! ⬛`,
+      beautify: () => `Screenshot Beautifier khol ${g("raha hoon", "rahi hoon")} — gradient background, rounded corners aur window dots add karo! ✨`,
+      idcard: () => `ID Card Front + Back to PDF tool khol ${g("raha hoon", "rahi hoon")} — dono sides ek A4 page par print-ready PDF banao! 🪪`,
       crop: () => `Social & DP Cropper khol ${g("raha hoon", "rahi hoon")} — 9:16, 1:1, 4:5 ratios ke saath! 🖼️`,
       convert: () => `Photo Format Converter khol ${g("raha hoon", "rahi hoon")} — JPG, PNG, WEBP mein convert karo! 🔄`,
       editor: () => `Thumbnail & Watermark Editor khol ${g("raha hoon", "rahi hoon")}! ✍️`,
@@ -208,7 +212,11 @@
       resize: () => "Opening Resize, Rotate & Compress! 📐",
       gif: () => "Opening Short Video to GIF! 🎞️",
       pdf: () => "Opening Image to PDF — combine & reorder photos into one PDF! 📄",
-      passport: () => "Opening Passport Photo Sheet — A4 or 4×6 printable sheets! 🪪",
+      passport: () => "Opening Passport & Visa Photo Grid — US 2×2\", India 35×45mm, Exam strip & 4×6 print sheet! 🪪",
+      exif: () => "Opening EXIF / GPS Privacy Scrubber — check your 0–100 privacy risk score and strip metadata in 1 tap! 🛡️",
+      redact: () => "Opening True Blackout PDF / KYC Redactor — draw permanent black boxes over Aadhaar, PAN, or SSN! ⬛",
+      beautify: () => "Opening Screenshot Beautifier — add gradient backdrops, padding, rounded corners & window dots! ✨",
+      idcard: () => "Opening ID Card Front + Back to PDF — center both sides on 1 A4 print-ready PDF page! 🪪",
       crop: () => "Opening Social & DP Cropper! 🖼️",
       convert: () => "Opening Photo Format Converter (JPG/PNG/WEBP)! 🔄",
       editor: () => "Opening Thumbnail & Watermark Editor! ✍️",
@@ -238,7 +246,11 @@
       resize: () => `Resize, Rotate & Compress टूल खोल ${g("रहा हूँ", "रही हूँ")}! 📐`,
       gif: () => `Short Video to GIF टूल खोल ${g("रहा हूँ", "रही हूँ")}! 🎞️`,
       pdf: () => `Image to PDF टूल खोल ${g("रहा हूँ", "रही हूँ")} — फोटो जोड़कर PDF बनाएं! 📄`,
-      passport: () => `Passport Photo Sheet टूल खोल ${g("रहा हूँ", "रही हूँ")}! 🪪`,
+      passport: () => `Passport & Visa Photo Grid टूल खोल ${g("रहा हूँ", "रही हूँ")}! 🪪`,
+      exif: () => `EXIF / GPS Privacy Scrubber खोल ${g("रहा हूँ", "रही हूँ")} — फोटो से लोकेशन व कैमरा डेटा हटाएं! 🛡️`,
+      redact: () => `True Blackout PDF / KYC Redactor खोल ${g("रहा हूँ", "रही हूँ")} — आधार, पैन या बैंक डिटेल्स को ब्लैकआउट करें! ⬛`,
+      beautify: () => `Screenshot Beautifier खोल ${g("रहा हूँ", "रही हूँ")} — ग्रेडिएंट बैकग्राउंड और राउंडेड कॉर्नर जोड़ें! ✨`,
+      idcard: () => `ID Card Front + Back to PDF खोल ${g("रहा हूँ", "रही हूँ")} — दोनों साइड एक A4 पेज पर प्रिंट PDF बनाएं! 🪪`,
       crop: () => `Social & DP Cropper खोल ${g("रहा हूँ", "रही हूँ")}! 🖼️`,
       convert: () => `Photo Format Converter खोल ${g("रहा हूँ", "रही हूँ")}! 🔄`,
       editor: () => `Thumbnail & Watermark Editor खोल ${g("रहा हूँ", "रही हूँ")}! ✍️`,
@@ -268,7 +280,11 @@
       resize: () => "Resize, Rotate & Compress टूल उघडत आहे! 📐",
       gif: () => "Short Video to GIF टूल उघडत आहे! 🎞️",
       pdf: () => "Image to PDF टूल उघडत आहे — फोटो जोडून PDF बनवा! 📄",
-      passport: () => "Passport Photo Sheet उघडत आहे! 🪪",
+      passport: () => "Passport & Visa Photo Grid उघडत आहे! 🪪",
+      exif: () => "EXIF / GPS Privacy Scrubber उघडत आहे — फोटोमधील लोकेशन आणि कॅमेरा डेटा हटवा! 🛡️",
+      redact: () => "True Blackout PDF / KYC Redactor उघडत आहे — आधार, पॅन किंवा बँक तपशील ब्लॅकआउट करा! ⬛",
+      beautify: () => "Screenshot Beautifier उघडत आहे — ग्रेडियंट बॅकग्राउंड आणि राउंडेड कॉर्नर जोडा! ✨",
+      idcard: () => "ID Card Front + Back to PDF उघडत आहे — दोन्ही बाजू एका A4 पेजवर प्रिंट PDF बनवा! 🪪",
       crop: () => "Social & DP Cropper उघडत आहे! 🖼️",
       convert: () => "Photo Format Converter उघडत आहे! 🔄",
       editor: () => "Thumbnail & Watermark Editor उघडत आहे! ✍️",
@@ -298,7 +314,11 @@
       resize: () => "¡Abriendo Redimensionar, Rotar y Comprimir! 📐",
       gif: () => "¡Abriendo Video Corto a GIF! 🎞️",
       pdf: () => "¡Abriendo Imagen a PDF para unir fotos! 📄",
-      passport: () => "¡Abriendo Hoja de Foto Carnet! 🪪",
+      passport: () => "¡Abriendo Cuadrícula de Foto Carnet / Visa (US 2×2\", India 35×45mm)! 🪪",
+      exif: () => "¡Abriendo Limpiador EXIF / GPS — revisa el riesgo de privacidad 0–100 y limpia en 1 toque! 🛡️",
+      redact: () => "¡Abriendo Redactor Blackout PDF / KYC — oculta datos sensibles de forma permanente! ⬛",
+      beautify: () => "¡Abriendo Embellecedor de Capturas — fondos degradados, bordes redondeados y sombra! ✨",
+      idcard: () => "¡Abriendo ID Card Frente + Reverso a PDF A4 en 1 página! 🪪",
       crop: () => "¡Abriendo Recortador Social y DP! 🖼️",
       convert: () => "¡Abriendo Convertidor de Formato de Foto! 🔄",
       editor: () => "¡Abriendo Editor de Miniaturas y Marcas! ✍️",
@@ -468,6 +488,33 @@
       }
       addMessage("bot", dict.qr(isVid));
       maybeShowClosing();
+      return;
+    }
+
+    // 3b. Batch 2 Privacy & Document Tools
+    if (/(exif|gps|metadata|privacy|scrub|risk score|location data)/i.test(low)) {
+      openToolById("exif");
+      guideWithFolder(dict.exif(), "exif-file", fromDirectTap);
+      return;
+    }
+    if (/(redact|blackout|aadhaar|aadhar|\bpan\b|\bssn\b|kyc|hide text|censor|bank statement)/i.test(low) && !/(front|back|both)/i.test(low)) {
+      openToolById("redact");
+      guideWithFolder(dict.redact(), "redact-file", fromDirectTap);
+      return;
+    }
+    if (/(id card|idcard|front.*back|back.*front|voter|driving license|both sides)/i.test(low)) {
+      openToolById("idcard");
+      guideWithFolder(dict.idcard(), "idcard-front-file", fromDirectTap);
+      return;
+    }
+    if (/(beautify|beautifier|gradient|mockup|rounded|window dots)/i.test(low)) {
+      openToolById("beautify");
+      guideWithFolder(dict.beautify(), "beautify-file", fromDirectTap);
+      return;
+    }
+    if (/(passport|visa|2x2|35x45|exam photo|name and date)/i.test(low)) {
+      openToolById("passport");
+      guideWithFolder(dict.passport(), "passport-file", fromDirectTap);
       return;
     }
 

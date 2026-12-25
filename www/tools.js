@@ -12,7 +12,7 @@
   const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
   const WARN_VIDEO_BYTES = 100 * 1024 * 1024;
   const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
-  const TOOL_IDS = ["splitter", "trim", "audio", "frames", "resize", "gif", "compress", "convert", "crop", "editor", "pdf", "passport", "background", "qr"];
+  const TOOL_IDS = ["splitter", "trim", "audio", "frames", "resize", "gif", "compress", "convert", "crop", "editor", "pdf", "passport", "exif", "redact", "beautify", "idcard", "background", "qr"];
   const IMAGE_PASTE_TARGETS = {
     compress: "compress-file",
     convert: "convert-file",
@@ -20,6 +20,10 @@
     editor: "editor-file",
     pdf: "pdf-files",
     passport: "passport-file",
+    exif: "exif-file",
+    redact: "redact-file",
+    beautify: "beautify-file",
+    idcard: "idcard-front-file",
     background: "bg-file"
   };
 
@@ -455,6 +459,11 @@
       "editor-file": "editor-picked",
       "pdf-files": "pdf-picked",
       "passport-file": "passport-picked",
+      "exif-file": "exif-picked",
+      "redact-file": "redact-picked",
+      "beautify-file": "beautify-picked",
+      "idcard-front-file": "idcard-front-picked",
+      "idcard-back-file": "idcard-back-picked",
       "bg-file": "bg-picked"
     };
     const el = $(labelMap[inputId]);
@@ -1740,64 +1749,253 @@
     });
   }
 
-  // 12. Passport / ID Photo Sheet Maker
-  $("passport-sheet").value = loadPref("passport_sheet", "4x6");
-  $("passport-copies").value = loadPref("passport_copies", "8");
+  // Pure-JS 100% offline PDF 1.4 builder for JPEG-encoded canvases (zero CDN)
+  function buildJpegPdfBlob(pages) {
+    const enc = new TextEncoder();
+    const chunks = [];
+    let offset = 0;
+    const offsets = [0];
+    const pushStr = (s) => {
+      const b = enc.encode(s);
+      chunks.push(b);
+      offset += b.length;
+    };
+    const pushBytes = (b) => {
+      chunks.push(b);
+      offset += b.length;
+    };
+    const dataUrlToBytes = (dataUrl) => {
+      const b64 = dataUrl.split(",")[1] || "";
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
+      return arr;
+    };
+
+    pushStr("%PDF-1.4\n%\xFF\xFF\xFF\xFF\n");
+    const pageObjIds = [];
+    let nextId = 3; // 1 = Catalog, 2 = Pages
+
+    const prepared = pages.map((p) => {
+      const jpegBytes = dataUrlToBytes(p.canvas.toDataURL("image/jpeg", 0.92));
+      const imgId = nextId++;
+      const contentId = nextId++;
+      const pageId = nextId++;
+      pageObjIds.push(pageId);
+      return { ...p, jpegBytes, imgId, contentId, pageId };
+    });
+
+    offsets[1] = offset;
+    pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    offsets[2] = offset;
+    pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageObjIds.length} >>\nendobj\n`);
+
+    for (const p of prepared) {
+      const wPt = Number(p.pageWidthPt.toFixed(2));
+      const hPt = Number(p.pageHeightPt.toFixed(2));
+      offsets[p.imgId] = offset;
+      pushStr(`${p.imgId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${p.canvas.width} /Height ${p.canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpegBytes.length} >>\nstream\n`);
+      pushBytes(p.jpegBytes);
+      pushStr("\nendstream\nendobj\n");
+
+      const contentStream = `q\n${wPt} 0 0 ${hPt} 0 0 cm\n/Im0 Do\nQ\n`;
+      offsets[p.contentId] = offset;
+      pushStr(`${p.contentId} 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
+
+      offsets[p.pageId] = offset;
+      pushStr(`${p.pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] /Resources << /XObject << /Im0 ${p.imgId} 0 R >> >> /Contents ${p.contentId} 0 R >>\nendobj\n`);
+    }
+
+    const xrefOffset = offset;
+    const totalObjs = nextId;
+    pushStr(`xref\n0 ${totalObjs}\n0000000000 65535 f \n`);
+    for (let i = 1; i < totalObjs; i += 1) {
+      pushStr(`${String(offsets[i]).padStart(10, "0")} 00000 n \n`);
+    }
+    pushStr(`trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+    return new Blob(chunks, { type: "application/pdf" });
+  }
+
+  // 12. Passport / Visa Photo + Print Grid Sheet (US 2x2", India 35x45mm, Exam Strip, Face Guide)
+  const PASSPORT_PRESETS = {
+    us: { label: "US 2x2 in", wPx: 600, hPx: 600, ratio: 1, exam: false },
+    in: { label: "India 35x45 mm", wPx: 413, hPx: 531, ratio: 35 / 45, exam: false },
+    exam: { label: "Exam Form", wPx: 413, hPx: 531, ratio: 35 / 45, exam: true }
+  };
+  let passportZoom = 1;
+  let passportPanX = 0;
+  let passportPanY = 0;
+  let passportDragging = false;
+  let passportDragStart = null;
+
+  $("passport-preset").value = loadPref("passport_preset", "in");
+  $("passport-layout").value = loadPref("passport_layout", "4x6-8");
+
+  function syncPassportExamFields() {
+    const preset = $("passport-preset").value;
+    $("passport-exam-fields").hidden = preset !== "exam";
+  }
+  syncPassportExamFields();
+
+  function getPassportCropBox() {
+    const preset = PASSPORT_PRESETS[$("passport-preset").value] || PASSPORT_PRESETS.in;
+    const iw = passportSourceImage.naturalWidth;
+    const ih = passportSourceImage.naturalHeight;
+    const photoRatio = preset.exam ? (35 / 38) : preset.ratio;
+    let baseW = iw;
+    let baseH = iw / photoRatio;
+    if (baseH > ih) {
+      baseH = ih;
+      baseW = ih * photoRatio;
+    }
+    const sw = baseW / passportZoom;
+    const sh = baseH / passportZoom;
+    const maxOffsetX = Math.max(0, (iw - sw) / 2);
+    const maxOffsetY = Math.max(0, (ih - sh) / 2);
+    passportPanX = Math.max(-maxOffsetX, Math.min(maxOffsetX, passportPanX));
+    passportPanY = Math.max(-maxOffsetY, Math.min(maxOffsetY, passportPanY));
+    const sx = (iw - sw) / 2 + passportPanX;
+    const sy = (ih - sh) * 0.35 + passportPanY;
+    return {
+      sx: Math.max(0, Math.min(iw - sw, sx)),
+      sy: Math.max(0, Math.min(ih - sh, sy)),
+      sw,
+      sh,
+      preset
+    };
+  }
+
+  function renderPassportCropPreview() {
+    if (!passportSourceImage) return;
+    const cropCanvas = $("passport-crop-canvas");
+    const { sx, sy, sw, sh, preset } = getPassportCropBox();
+    const cw = 280;
+    const ch = Math.round(cw / preset.ratio);
+    cropCanvas.width = cw;
+    cropCanvas.height = ch;
+    const ctx = cropCanvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, cw, ch);
+
+    const stripH = preset.exam ? Math.round(ch * 0.16) : 0;
+    const imgH = ch - stripH;
+    ctx.drawImage(passportSourceImage, sx, sy, sw, sh, 0, 0, cw, imgH);
+
+    if (preset.exam) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, imgH, cw, stripH);
+      const name = ($("passport-exam-name").value || "").trim();
+      const dt = ($("passport-exam-date").value || "").trim();
+      ctx.fillStyle = "#111111";
+      ctx.textAlign = "center";
+      ctx.font = `bold ${Math.max(10, Math.round(stripH * 0.34))}px sans-serif`;
+      if (name && dt) {
+        ctx.fillText(name.slice(0, 26), cw / 2, imgH + stripH * 0.44);
+        ctx.fillText(dt.slice(0, 20), cw / 2, imgH + stripH * 0.84);
+      } else {
+        ctx.fillText((name || dt || "NAME & DATE STRIP").slice(0, 28), cw / 2, imgH + stripH * 0.64);
+      }
+    }
+
+    // Translucent face-guide overlay (preview only, never baked into export)
+    ctx.save();
+    ctx.strokeStyle = "rgba(165, 119, 255, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.ellipse(cw / 2, imgH * 0.46, cw * 0.25, imgH * 0.31, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(110, 231, 183, 0.65)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cw * 0.2, imgH * 0.43);
+    ctx.lineTo(cw * 0.8, imgH * 0.43);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSinglePassportTile(ctx, x, y, w, h) {
+    const { sx, sy, sw, sh, preset } = getPassportCropBox();
+    const stripH = preset.exam ? Math.round(h * 0.16) : 0;
+    const imgH = h - stripH;
+    ctx.drawImage(passportSourceImage, sx, sy, sw, sh, x, y, w, imgH);
+    if (preset.exam) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y + imgH, w, stripH);
+      const name = ($("passport-exam-name").value || "").trim();
+      const dt = ($("passport-exam-date").value || "").trim();
+      if (name || dt) {
+        ctx.fillStyle = "#111111";
+        ctx.textAlign = "center";
+        ctx.font = `bold ${Math.max(12, Math.round(stripH * 0.36))}px sans-serif`;
+        if (name && dt) {
+          ctx.fillText(name.slice(0, 28), x + w / 2, y + imgH + stripH * 0.45);
+          ctx.fillText(dt.slice(0, 22), x + w / 2, y + imgH + stripH * 0.86);
+        } else {
+          ctx.fillText((name || dt).slice(0, 28), x + w / 2, y + imgH + stripH * 0.65);
+        }
+      }
+    }
+  }
+
   function renderPassportSheet() {
     if (!passportSourceImage) return;
-    const sheet = $("passport-sheet").value;
-    const copies = Number($("passport-copies").value);
+    renderPassportCropPreview();
+    const layout = $("passport-layout").value;
+    const preset = PASSPORT_PRESETS[$("passport-preset").value] || PASSPORT_PRESETS.in;
     const drawBorder = $("passport-border").checked;
     const canvas = $("passport-canvas");
-    // 300 DPI sheet sizes
+    const ctx = canvas.getContext("2d");
+
+    if (layout === "single") {
+      canvas.width = preset.wPx;
+      canvas.height = preset.hPx;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      drawSinglePassportTile(ctx, 0, 0, canvas.width, canvas.height);
+      if (drawBorder) {
+        ctx.strokeStyle = "#999999";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
+      }
+      canvas.hidden = false;
+      return;
+    }
+
+    const [sheet, copiesStr] = layout.split("-");
+    const copies = Number(copiesStr);
     const sheetW = sheet === "a4" ? 2480 : 1800;
     const sheetH = sheet === "a4" ? 3508 : 1200;
     canvas.width = sheetW;
     canvas.height = sheetH;
-    const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, sheetW, sheetH);
 
-    // Grid layout
     let cols = 4, rows = 2;
-    if (sheet === "a4") {
-      if (copies === 6) { cols = 3; rows = 2; }
-      else if (copies === 8) { cols = 4; rows = 2; }
-      else { cols = 4; rows = 3; }
-    } else {
-      if (copies === 6) { cols = 3; rows = 2; }
-      else if (copies === 8) { cols = 4; rows = 2; }
-      else { cols = 4; rows = 3; }
-    }
+    if (sheet === "4x6" && copies === 4) { cols = preset.ratio === 1 ? 2 : 4; rows = preset.ratio === 1 ? 2 : 1; }
+    else if (sheet === "4x6" && copies === 8) { cols = 4; rows = 2; }
+    else if (sheet === "a4" && copies === 8) { cols = 4; rows = 2; }
+    else if (sheet === "a4" && copies === 12) { cols = 4; rows = 3; }
 
     const gap = Math.round(sheetW * 0.02);
     const padX = Math.round(sheetW * 0.04);
     const padY = Math.round(sheetH * 0.05);
     const maxCellW = (sheetW - padX * 2 - gap * (cols - 1)) / cols;
     const maxCellH = (sheetH - padY * 2 - gap * (rows - 1)) / rows;
-    // Standard 35:45 passport aspect ratio
-    const ratio = 35 / 45;
     let cellW = maxCellW;
-    let cellH = cellW / ratio;
-    if (cellH > maxCellH) { cellH = maxCellH; cellW = cellH * ratio; }
+    let cellH = cellW / preset.ratio;
+    if (cellH > maxCellH) { cellH = maxCellH; cellW = cellH * preset.ratio; }
     const totalW = cols * cellW + (cols - 1) * gap;
     const totalH = rows * cellH + (rows - 1) * gap;
     const startX = (sheetW - totalW) / 2;
     const startY = (sheetH - totalH) / 2;
-
-    // Cover-crop source portrait to 35:45
-    const iw = passportSourceImage.naturalWidth;
-    const ih = passportSourceImage.naturalHeight;
-    let sx = 0, sy = 0, sw = iw, sh = ih;
-    if (iw / ih > ratio) { sw = ih * ratio; sx = (iw - sw) / 2; }
-    else { sh = iw / ratio; sy = (ih - sh) * 0.25; }
 
     let drawn = 0;
     for (let r = 0; r < rows && drawn < copies; r += 1) {
       for (let c = 0; c < cols && drawn < copies; c += 1) {
         const x = startX + c * (cellW + gap);
         const y = startY + r * (cellH + gap);
-        ctx.drawImage(passportSourceImage, sx, sy, sw, sh, x, y, cellW, cellH);
+        drawSinglePassportTile(ctx, x, y, cellW, cellH);
         if (drawBorder) {
           ctx.strokeStyle = "#888888";
           ctx.lineWidth = Math.max(2, Math.round(sheetW * 0.0018));
@@ -1808,36 +2006,79 @@
     }
     canvas.hidden = false;
   }
+
+  const passportCropCanvas = $("passport-crop-canvas");
+  if (passportCropCanvas) {
+    passportCropCanvas.addEventListener("pointerdown", (e) => {
+      if (!passportSourceImage) return;
+      passportDragging = true;
+      passportDragStart = { x: e.clientX, y: e.clientY, panX: passportPanX, panY: passportPanY };
+      passportCropCanvas.setPointerCapture(e.pointerId);
+    });
+    passportCropCanvas.addEventListener("pointermove", (e) => {
+      if (!passportDragging || !passportDragStart || !passportSourceImage) return;
+      const scale = Math.max(1, passportSourceImage.naturalWidth / 280) / passportZoom;
+      passportPanX = passportDragStart.panX - (e.clientX - passportDragStart.x) * scale;
+      passportPanY = passportDragStart.panY - (e.clientY - passportDragStart.y) * scale;
+      renderPassportSheet();
+    });
+    const endDrag = () => { passportDragging = false; passportDragStart = null; };
+    passportCropCanvas.addEventListener("pointerup", endDrag);
+    passportCropCanvas.addEventListener("pointercancel", endDrag);
+  }
+  $("passport-zoom").addEventListener("input", () => {
+    passportZoom = Number($("passport-zoom").value) || 1;
+    $("passport-zoom-val").textContent = `${passportZoom.toFixed(2).replace(/\.00$/, ".0")}×`;
+    renderPassportSheet();
+  });
+  $("passport-reset-crop").addEventListener("click", () => {
+    passportZoom = 1;
+    passportPanX = 0;
+    passportPanY = 0;
+    $("passport-zoom").value = "1";
+    $("passport-zoom-val").textContent = "1.0×";
+    renderPassportSheet();
+  });
+
   $("passport-file").addEventListener("change", async () => {
     setPickedLabel("passport-file", $("passport-file").files);
     try {
       const { image } = await loadImage($("passport-file"));
       passportSourceImage = image;
+      passportZoom = 1;
+      passportPanX = 0;
+      passportPanY = 0;
+      $("passport-zoom").value = "1";
+      $("passport-zoom-val").textContent = "1.0×";
+      $("passport-crop-wrap").hidden = false;
       $("passport-export-png").disabled = false;
       $("passport-export-pdf").disabled = false;
       if ($("passport-share")) $("passport-share").disabled = false;
       renderPassportSheet();
-      status("passport-status", "Passport sheet preview ready. Export PNG or PDF.");
+      status("passport-status", "Passport preview ready! Drag to center face, then export PNG or PDF.");
     } catch (error) {
       status("passport-status", error.message || "Could not load this photo.", true);
     }
   });
-  ["passport-sheet", "passport-copies", "passport-border"].forEach((id) => {
+  ["passport-preset", "passport-layout", "passport-border"].forEach((id) => {
     $(id).addEventListener("change", () => {
-      if (id === "passport-sheet") savePref("passport_sheet", $(id).value);
-      if (id === "passport-copies") savePref("passport_copies", $(id).value);
+      if (id === "passport-preset") { savePref("passport_preset", $(id).value); syncPassportExamFields(); }
+      if (id === "passport-layout") savePref("passport_layout", $(id).value);
       renderPassportSheet();
     });
+  });
+  ["passport-exam-name", "passport-exam-date"].forEach((id) => {
+    $(id).addEventListener("input", () => renderPassportSheet());
   });
   $("passport-export-png").addEventListener("click", async () => {
     try {
       if (!passportSourceImage) throw new Error("Choose a portrait photo first.");
       renderPassportSheet();
       const blob = await canvasBlob($("passport-canvas"), "image/png");
-      await download(blob, `passport-sheet-${$("passport-sheet").value}-${$("passport-copies").value}copies.png`);
-      status("passport-status", `PNG sheet exported · ${bytes(blob.size)}.`);
+      await download(blob, `passport-${$("passport-preset").value}-${$("passport-layout").value}.png`);
+      status("passport-status", `PNG exported · ${bytes(blob.size)}.`);
     } catch (error) {
-      status("passport-status", error.message || "Could not export PNG sheet.", true);
+      status("passport-status", error.message || "Could not export PNG.", true);
     }
   });
   $("passport-export-pdf").addEventListener("click", async () => {
@@ -1846,22 +2087,22 @@
     try {
       if (!passportSourceImage) throw new Error("Choose a portrait photo first.");
       renderPassportSheet();
-      status("passport-status", "Loading PDF library…");
-      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", () => Boolean(window.jspdf && window.jspdf.jsPDF));
-      const { jsPDF } = window.jspdf;
-      const sheet = $("passport-sheet").value;
+      const layout = $("passport-layout").value;
       const canvas = $("passport-canvas");
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
-      const pdf = sheet === "a4"
-        ? new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
-        : new jsPDF({ orientation: "landscape", unit: "in", format: [6, 4] });
-      const pw = pdf.internal.pageSize.getWidth();
-      const ph = pdf.internal.pageSize.getHeight();
-      pdf.addImage(dataUrl, "JPEG", 0, 0, pw, ph);
-      await download(pdf.output("blob"), `passport-sheet-${sheet}-${$("passport-copies").value}copies.pdf`);
-      status("passport-status", "PDF passport sheet exported!");
+      let pageWidthPt = 432;
+      let pageHeightPt = 288;
+      if (layout.startsWith("a4")) {
+        pageWidthPt = 595.28;
+        pageHeightPt = 841.89;
+      } else if (layout === "single") {
+        pageWidthPt = (canvas.width / 300) * 72;
+        pageHeightPt = (canvas.height / 300) * 72;
+      }
+      const pdfBlob = buildJpegPdfBlob([{ canvas, pageWidthPt, pageHeightPt }]);
+      await download(pdfBlob, `passport-${$("passport-preset").value}-${layout}.pdf`);
+      status("passport-status", `PDF exported · ${bytes(pdfBlob.size)} (100% offline)!`);
     } catch (error) {
-      status("passport-status", error.message || "Could not export PDF sheet.", true);
+      status("passport-status", error.message || "Could not export PDF.", true);
     } finally {
       button.disabled = !passportSourceImage;
     }
@@ -1874,10 +2115,10 @@
         if (!passportSourceImage) throw new Error("Choose a portrait photo first.");
         renderPassportSheet();
         const blob = await canvasBlob($("passport-canvas"), "image/png");
-        const filename = `passport-sheet-${$("passport-sheet").value}-${$("passport-copies").value}copies.png`;
-        await shareExportBlob(blob, filename, "Passport Photo Sheet");
+        const filename = `passport-${$("passport-preset").value}-${$("passport-layout").value}.png`;
+        await shareExportBlob(blob, filename, "Passport Photo");
       } catch (error) {
-        status("passport-status", error.message || "Could not share passport sheet.", true);
+        status("passport-status", error.message || "Could not share passport photo.", true);
       } finally {
         passportShareBtn.disabled = !passportSourceImage;
       }
@@ -2502,6 +2743,734 @@
         status("qr-status", "Could not copy text automatically.", true);
       }
     });
+  })();
+
+  // 15. EXIF / GPS Privacy Scrubber + Risk Score
+  (() => {
+    let exifSourceImage = null;
+    let exifSourceFile = null;
+    let lastExifExport = null;
+
+    function readAscii(view, start, len) {
+      let out = "";
+      for (let i = 0; i < len && start + i < view.byteLength; i += 1) {
+        const c = view.getUint8(start + i);
+        if (c === 0) break;
+        if (c >= 32 && c < 127) out += String.fromCharCode(c);
+      }
+      return out.trim();
+    }
+
+    function parseIfd(view, tiffStart, ifdOffset, le) {
+      const tags = new Map();
+      const pos = tiffStart + ifdOffset;
+      if (pos + 2 > view.byteLength) return tags;
+      const count = view.getUint16(pos, le);
+      for (let i = 0; i < count; i += 1) {
+        const entry = pos + 2 + i * 12;
+        if (entry + 12 > view.byteLength) break;
+        const tag = view.getUint16(entry, le);
+        const type = view.getUint16(entry + 2, le);
+        const num = view.getUint32(entry + 4, le);
+        const valOff = entry + 8;
+        const typeSizes = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+        const byteLen = (typeSizes[type] || 1) * num;
+        const dataPos = byteLen <= 4 ? valOff : tiffStart + view.getUint32(valOff, le);
+        if (dataPos < 0 || dataPos + byteLen > view.byteLength) continue;
+        if (type === 2) {
+          tags.set(tag, readAscii(view, dataPos, num));
+        } else if (type === 4 && num === 1) {
+          tags.set(tag, view.getUint32(valOff, le));
+        } else if (type === 3 && num === 1) {
+          tags.set(tag, view.getUint16(valOff, le));
+        } else if (type === 5 && num >= 3) {
+          const vals = [];
+          for (let j = 0; j < 3; j += 1) {
+            const n = view.getUint32(dataPos + j * 8, le);
+            const d = view.getUint32(dataPos + j * 8 + 4, le) || 1;
+            vals.push(n / d);
+          }
+          tags.set(tag, vals);
+        }
+      }
+      return tags;
+    }
+
+    function analyzeImageMetadata(buffer) {
+      const view = new DataView(buffer);
+      const findings = [];
+      let score = 0;
+      let hasGps = false;
+      let camera = "";
+      let software = "";
+      let timestamp = "";
+      let hasXmp = false;
+
+      // JPEG check
+      if (view.byteLength >= 4 && view.getUint16(0, false) === 0xFFD8) {
+        let offset = 2;
+        while (offset + 4 <= view.byteLength) {
+          const marker = view.getUint16(offset, false);
+          offset += 2;
+          if (marker === 0xFFDA || marker === 0xFFD9) break;
+          if ((marker & 0xFF00) !== 0xFF00) break;
+          const segLen = view.getUint16(offset, false);
+          if (segLen < 2 || offset + segLen > view.byteLength) break;
+          if (marker === 0xFFE1) {
+            const header = readAscii(view, offset + 2, 6);
+            if (header === "Exif") {
+              const tiffStart = offset + 8;
+              if (tiffStart + 8 <= view.byteLength) {
+                const endian = readAscii(view, tiffStart, 2);
+                const le = endian === "II";
+                if (endian === "II" || endian === "MM") {
+                  const ifd0Offset = view.getUint32(tiffStart + 4, le);
+                  const ifd0 = parseIfd(view, tiffStart, ifd0Offset, le);
+                  const make = ifd0.get(0x010F) || "";
+                  const model = ifd0.get(0x0110) || "";
+                  camera = [make, model].filter(Boolean).join(" ").trim();
+                  software = ifd0.get(0x0131) || "";
+                  timestamp = ifd0.get(0x0132) || "";
+                  const exifPtr = ifd0.get(0x8769);
+                  if (typeof exifPtr === "number") {
+                    const exifIfd = parseIfd(view, tiffStart, exifPtr, le);
+                    timestamp = exifIfd.get(0x9003) || exifIfd.get(0x9004) || timestamp;
+                  }
+                  const gpsPtr = ifd0.get(0x8825);
+                  if (typeof gpsPtr === "number") {
+                    const gpsIfd = parseIfd(view, tiffStart, gpsPtr, le);
+                    if (gpsIfd.size > 0) hasGps = true;
+                  }
+                }
+              }
+            } else {
+              const xmpSig = readAscii(view, offset + 2, 29);
+              if (xmpSig.includes("ns.adobe.com/xap")) hasXmp = true;
+            }
+          }
+          offset += segLen;
+        }
+      } else if (view.byteLength >= 16 && view.getUint32(0, false) === 0x89504E47) {
+        // PNG text/eXIf chunks
+        let pos = 8;
+        while (pos + 12 <= view.byteLength) {
+          const len = view.getUint32(pos, false);
+          const type = readAscii(view, pos + 4, 4);
+          if (type === "eXIf" || type === "tEXt" || type === "iTXt") hasXmp = true;
+          if (type === "IEND") break;
+          pos += 12 + len;
+        }
+      }
+
+      if (hasGps) {
+        score += 50;
+        findings.push("<strong>GPS location detected</strong> — exact coordinates embedded in file.");
+      }
+      if (camera) {
+        score += 20;
+        findings.push(`<strong>Camera info detected:</strong> ${camera}`);
+      }
+      if (timestamp) {
+        score += 15;
+        findings.push(`<strong>Timestamp detected:</strong> ${timestamp}`);
+      }
+      if (software || hasXmp) {
+        score += 15;
+        findings.push(`<strong>Software / XMP metadata detected:</strong> ${software || "Embedded XMP/text tags"}`);
+      }
+      score = Math.min(100, score);
+      if (score === 0) {
+        findings.push("<strong>Clean:</strong> No GPS, camera, or EXIF metadata found.");
+      }
+      return { score, findings };
+    }
+
+    $("exif-file").addEventListener("change", async () => {
+      const files = $("exif-file").files;
+      setPickedLabel("exif-file", files);
+      lastExifExport = null;
+      if ($("exif-share")) $("exif-share").disabled = true;
+      try {
+        const file = files && files[0];
+        if (!file) return;
+        exifSourceFile = file;
+        const buf = await file.arrayBuffer();
+        const { score, findings } = analyzeImageMetadata(buf);
+        const { image } = await loadImage($("exif-file"));
+        exifSourceImage = image;
+
+        $("exif-risk-card").hidden = false;
+        const pill = $("exif-risk-pill");
+        const bar = $("exif-risk-bar");
+        pill.classList.remove("low", "med", "high");
+        if (score >= 60) {
+          pill.classList.add("high");
+          pill.textContent = `${score} / 100 · High Risk`;
+          bar.style.background = "#ef4444";
+        } else if (score >= 21) {
+          pill.classList.add("med");
+          pill.textContent = `${score} / 100 · Medium Risk`;
+          bar.style.background = "#f59e0b";
+        } else {
+          pill.classList.add("low");
+          pill.textContent = `${score} / 100 · ${score === 0 ? "Clean" : "Low Risk"}`;
+          bar.style.background = "#22c55e";
+        }
+        bar.style.width = `${Math.max(4, score)}%`;
+        const list = $("exif-findings");
+        list.innerHTML = "";
+        findings.forEach((f) => {
+          const li = document.createElement("li");
+          li.innerHTML = f;
+          list.append(li);
+        });
+
+        const canvas = $("exif-canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        canvas.hidden = false;
+        $("exif-clean-export").disabled = false;
+        status("exif-status", score > 0 ? "Metadata found! Tap Clean & Export to strip all EXIF/GPS." : "Image is already clean. You can still re-encode if needed.");
+      } catch (error) {
+        status("exif-status", error.message || "Could not inspect this image.", true);
+      }
+    });
+
+    $("exif-clean-export").addEventListener("click", async () => {
+      try {
+        if (!exifSourceImage) throw new Error("Choose a photo first.");
+        const mime = $("exif-format").value || "image/jpeg";
+        const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+        const canvas = $("exif-canvas");
+        canvas.width = exifSourceImage.naturalWidth;
+        canvas.height = exifSourceImage.naturalHeight;
+        canvas.getContext("2d").drawImage(exifSourceImage, 0, 0);
+        const blob = await canvasBlob(canvas, mime, 0.92);
+        const base = (exifSourceFile && exifSourceFile.name ? exifSourceFile.name.replace(/\.[^.]+$/, "") : "photo");
+        const filename = `${base}-clean.${ext}`;
+        lastExifExport = { blob, filename };
+        if ($("exif-share")) $("exif-share").disabled = false;
+        await download(blob, filename);
+        status("exif-status", `Clean photo exported (${bytes(blob.size)}) · 0/100 Risk (All EXIF/GPS stripped)!`);
+      } catch (error) {
+        status("exif-status", error.message || "Could not clean & export.", true);
+      }
+    });
+
+    if ($("exif-share")) {
+      $("exif-share").addEventListener("click", async () => {
+        if (!lastExifExport) return;
+        $("exif-share").disabled = true;
+        try {
+          await shareExportBlob(lastExifExport.blob, lastExifExport.filename, "Cleaned Photo");
+        } finally {
+          $("exif-share").disabled = !lastExifExport;
+        }
+      });
+    }
+  })();
+
+  // 16. True Blackout PDF / KYC Redactor
+  (() => {
+    let redactPages = []; // Array of HTMLImageElement
+    let redactPageIdx = 0;
+    let redactRects = []; // Array of arrays of { x, y, w, h }
+    let drawingRect = null;
+    let lastRedactExport = null;
+
+    function extractPdfJpegBlobs(buffer) {
+      const data = new Uint8Array(buffer);
+      const blobs = [];
+      let i = 0;
+      while (i < data.length - 4) {
+        if (data[i] === 0xFF && data[i + 1] === 0xD8 && data[i + 2] === 0xFF && (data[i + 3] >= 0xC0 && data[i + 3] <= 0xFE)) {
+          let end = i + 4;
+          let foundEoi = false;
+          while (end < data.length - 1) {
+            if (data[end] === 0xFF && data[end + 1] === 0xD9) {
+              end += 2;
+              foundEoi = true;
+              break;
+            }
+            end += 1;
+          }
+          if (foundEoi && end - i > 512) {
+            blobs.push(new Blob([data.subarray(i, end)], { type: "image/jpeg" }));
+            i = end;
+            continue;
+          }
+        }
+        i += 1;
+      }
+      return blobs;
+    }
+
+    function blobToImage(blob) {
+      return new Promise((resolve, reject) => {
+        const url = createObjectUrl(blob);
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Could not decode page image."));
+        img.src = url;
+      });
+    }
+
+    function renderRedactCanvas() {
+      const img = redactPages[redactPageIdx];
+      if (!img) return;
+      const canvas = $("redact-canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const pageRects = redactRects[redactPageIdx] || [];
+      ctx.fillStyle = "#000000";
+      pageRects.forEach((r) => ctx.fillRect(r.x, r.y, r.w, r.h));
+      if (drawingRect) {
+        ctx.fillStyle = "rgba(0,0,0,0.88)";
+        ctx.fillRect(drawingRect.x, drawingRect.y, drawingRect.w, drawingRect.h);
+        ctx.strokeStyle = "#a577ff";
+        ctx.lineWidth = Math.max(2, Math.round(canvas.width * 0.002));
+        ctx.strokeRect(drawingRect.x, drawingRect.y, drawingRect.w, drawingRect.h);
+      }
+      canvas.hidden = false;
+      $("redact-undo").disabled = pageRects.length === 0;
+      $("redact-clear").disabled = pageRects.length === 0;
+    }
+
+    function syncPageBar() {
+      const total = redactPages.length;
+      $("redact-page-bar").hidden = total <= 1;
+      $("redact-page-label").textContent = `Page ${redactPageIdx + 1} of ${total}`;
+      $("redact-prev-page").disabled = redactPageIdx <= 0;
+      $("redact-next-page").disabled = redactPageIdx >= total - 1;
+    }
+
+    const rCanvas = $("redact-canvas");
+    function getCanvasPt(e) {
+      const rect = rCanvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * rCanvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * rCanvas.height
+      };
+    }
+    let dragOrigin = null;
+    rCanvas.addEventListener("pointerdown", (e) => {
+      if (!redactPages[redactPageIdx]) return;
+      dragOrigin = getCanvasPt(e);
+      drawingRect = { x: dragOrigin.x, y: dragOrigin.y, w: 0, h: 0 };
+      rCanvas.setPointerCapture(e.pointerId);
+    });
+    rCanvas.addEventListener("pointermove", (e) => {
+      if (!dragOrigin) return;
+      const pt = getCanvasPt(e);
+      drawingRect = {
+        x: Math.min(dragOrigin.x, pt.x),
+        y: Math.min(dragOrigin.y, pt.y),
+        w: Math.abs(pt.x - dragOrigin.x),
+        h: Math.abs(pt.y - dragOrigin.y)
+      };
+      renderRedactCanvas();
+    });
+    const finishBox = () => {
+      if (!dragOrigin || !drawingRect) return;
+      if (drawingRect.w > 4 && drawingRect.h > 4) {
+        if (!redactRects[redactPageIdx]) redactRects[redactPageIdx] = [];
+        redactRects[redactPageIdx].push(drawingRect);
+      }
+      dragOrigin = null;
+      drawingRect = null;
+      renderRedactCanvas();
+    };
+    rCanvas.addEventListener("pointerup", finishBox);
+    rCanvas.addEventListener("pointercancel", finishBox);
+
+    $("redact-file").addEventListener("change", async () => {
+      const files = $("redact-file").files;
+      setPickedLabel("redact-file", files);
+      lastRedactExport = null;
+      if ($("redact-share")) $("redact-share").disabled = true;
+      try {
+        const file = files && files[0];
+        if (!file) return;
+        redactPages = [];
+        redactRects = [];
+        redactPageIdx = 0;
+
+        if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+          status("redact-status", "Scanning PDF pages offline…");
+          const buf = await file.arrayBuffer();
+          const jpegBlobs = extractPdfJpegBlobs(buf);
+          if (!jpegBlobs.length) {
+            throw new Error("This PDF uses vector/compressed text. Take a screenshot or export page as PNG/JPG and drop it here for 100% offline blackout redaction.");
+          }
+          for (const b of jpegBlobs.slice(0, 20)) {
+            redactPages.push(await blobToImage(b));
+            redactRects.push([]);
+          }
+        } else {
+          const { image } = await loadImage($("redact-file"));
+          redactPages = [image];
+          redactRects = [[]];
+        }
+
+        syncPageBar();
+        renderRedactCanvas();
+        $("redact-export-pdf").disabled = false;
+        $("redact-export-png").disabled = false;
+        status("redact-status", "Drag across sensitive text to draw permanent black boxes.");
+      } catch (error) {
+        status("redact-status", error.message || "Could not load document.", true);
+      }
+    });
+
+    $("redact-prev-page").addEventListener("click", () => {
+      if (redactPageIdx > 0) { redactPageIdx -= 1; syncPageBar(); renderRedactCanvas(); }
+    });
+    $("redact-next-page").addEventListener("click", () => {
+      if (redactPageIdx < redactPages.length - 1) { redactPageIdx += 1; syncPageBar(); renderRedactCanvas(); }
+    });
+    $("redact-undo").addEventListener("click", () => {
+      const arr = redactRects[redactPageIdx];
+      if (arr && arr.length) { arr.pop(); renderRedactCanvas(); }
+    });
+    $("redact-clear").addEventListener("click", () => {
+      redactRects[redactPageIdx] = [];
+      renderRedactCanvas();
+    });
+
+    $("redact-export-png").addEventListener("click", async () => {
+      try {
+        if (!redactPages[redactPageIdx]) throw new Error("Load a document first.");
+        renderRedactCanvas();
+        const blob = await canvasBlob(rCanvas, "image/png");
+        const filename = `redacted-page-${redactPageIdx + 1}.png`;
+        lastRedactExport = { blob, filename };
+        if ($("redact-share")) $("redact-share").disabled = false;
+        await download(blob, filename);
+        status("redact-status", `Flattened PNG exported (${bytes(blob.size)}) · Text underneath removed.`);
+      } catch (error) {
+        status("redact-status", error.message || "Could not export PNG.", true);
+      }
+    });
+
+    $("redact-export-pdf").addEventListener("click", async () => {
+      try {
+        if (!redactPages.length) throw new Error("Load a document first.");
+        const pagesForPdf = redactPages.map((img, idx) => {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth;
+          c.height = img.naturalHeight;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0);
+          ctx.fillStyle = "#000000";
+          (redactRects[idx] || []).forEach((r) => ctx.fillRect(r.x, r.y, r.w, r.h));
+          const maxPt = 595.28;
+          const scale = maxPt / c.width;
+          return { canvas: c, pageWidthPt: maxPt, pageHeightPt: c.height * scale };
+        });
+        const pdfBlob = buildJpegPdfBlob(pagesForPdf);
+        const filename = "redacted-document.pdf";
+        lastRedactExport = { blob: pdfBlob, filename };
+        if ($("redact-share")) $("redact-share").disabled = false;
+        await download(pdfBlob, filename);
+        status("redact-status", `Flattened PDF exported (${bytes(pdfBlob.size)}) · Non-recoverable blackout!`);
+      } catch (error) {
+        status("redact-status", error.message || "Could not export PDF.", true);
+      }
+    });
+
+    if ($("redact-share")) {
+      $("redact-share").addEventListener("click", async () => {
+        if (!lastRedactExport) return;
+        $("redact-share").disabled = true;
+        try {
+          await shareExportBlob(lastRedactExport.blob, lastRedactExport.filename, "Redacted Document");
+        } finally {
+          $("redact-share").disabled = !lastRedactExport;
+        }
+      });
+    }
+  })();
+
+  // 17. Screenshot Beautifier
+  (() => {
+    const GRADIENTS = [
+      ["#667eea", "#764ba2"],
+      ["#ff758c", "#ff7eb3"],
+      ["#2193b0", "#6dd5ed"],
+      ["#11998e", "#38ef7d"],
+      ["#f7971e", "#ffd200"],
+      ["#141e30", "#243b55"],
+      ["#e0eafc", "#cfdef3"]
+    ];
+    let beautifyImg = null;
+    let gradIdx = 0;
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function renderBeautify() {
+      if (!beautifyImg) return;
+      const pad = Number($("beautify-pad").value);
+      const radius = Number($("beautify-radius").value);
+      const shadowMode = $("beautify-shadow").value;
+      const showDots = $("beautify-dots").checked;
+      $("beautify-pad-val").textContent = String(pad);
+      $("beautify-radius-val").textContent = String(radius);
+
+      const iw = beautifyImg.naturalWidth;
+      const ih = beautifyImg.naturalHeight;
+      const barH = showDots ? Math.max(28, Math.round(Math.min(iw, ih) * 0.045)) : 0;
+      const cardW = iw;
+      const cardH = ih + barH;
+      const canvas = $("beautify-canvas");
+      canvas.width = cardW + pad * 2;
+      canvas.height = cardH + pad * 2;
+      const ctx = canvas.getContext("2d");
+
+      const [c1, c2] = GRADIENTS[gradIdx] || GRADIENTS[0];
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      if (shadowMode !== "none") {
+        ctx.shadowColor = shadowMode === "deep" ? "rgba(0, 0, 0, 0.45)" : "rgba(0, 0, 0, 0.24)";
+        ctx.shadowBlur = shadowMode === "deep" ? 42 : 20;
+        ctx.shadowOffsetY = shadowMode === "deep" ? 20 : 10;
+      }
+      drawRoundRect(ctx, pad, pad, cardW, cardH, radius);
+      ctx.fillStyle = "#1a1b26";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      drawRoundRect(ctx, pad, pad, cardW, cardH, radius);
+      ctx.clip();
+      if (showDots) {
+        ctx.fillStyle = "#1f2230";
+        ctx.fillRect(pad, pad, cardW, barH);
+        const dotR = Math.max(4, Math.round(barH * 0.19));
+        const dotY = pad + barH / 2;
+        const dotStart = pad + Math.max(16, Math.round(barH * 0.55));
+        const gap = Math.round(dotR * 3.1);
+        ["#ff5f56", "#ffbd2e", "#27c93f"].forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(dotStart + i * gap, dotY, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      ctx.drawImage(beautifyImg, pad, pad + barH, iw, ih);
+      ctx.restore();
+      canvas.hidden = false;
+    }
+
+    document.querySelectorAll("#beautify-swatches .swatch-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        gradIdx = Number(btn.dataset.grad || 0);
+        document.querySelectorAll("#beautify-swatches .swatch-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderBeautify();
+      });
+    });
+    ["beautify-pad", "beautify-radius", "beautify-shadow", "beautify-dots"].forEach((id) => {
+      $(id).addEventListener("input", renderBeautify);
+      $(id).addEventListener("change", renderBeautify);
+    });
+
+    $("beautify-file").addEventListener("change", async () => {
+      setPickedLabel("beautify-file", $("beautify-file").files);
+      try {
+        const { image } = await loadImage($("beautify-file"));
+        beautifyImg = image;
+        $("beautify-export").disabled = false;
+        if ($("beautify-share")) $("beautify-share").disabled = false;
+        renderBeautify();
+        status("beautify-status", "Preview ready! Tweak padding, corners or gradient and export PNG.");
+      } catch (error) {
+        status("beautify-status", error.message || "Could not load screenshot.", true);
+      }
+    });
+
+    $("beautify-export").addEventListener("click", async () => {
+      try {
+        if (!beautifyImg) throw new Error("Choose a screenshot first.");
+        renderBeautify();
+        const blob = await canvasBlob($("beautify-canvas"), "image/png");
+        await download(blob, "trimdock-beautified.png");
+        status("beautify-status", `Beautified PNG exported · ${bytes(blob.size)}.`);
+      } catch (error) {
+        status("beautify-status", error.message || "Could not export PNG.", true);
+      }
+    });
+
+    if ($("beautify-share")) {
+      $("beautify-share").addEventListener("click", async () => {
+        if (!beautifyImg) return;
+        $("beautify-share").disabled = true;
+        try {
+          renderBeautify();
+          const blob = await canvasBlob($("beautify-canvas"), "image/png");
+          await shareExportBlob(blob, "trimdock-beautified.png", "Beautified Screenshot");
+        } finally {
+          $("beautify-share").disabled = !beautifyImg;
+        }
+      });
+    }
+  })();
+
+  // 18. ID Card Front + Back -> 1-Page Print PDF
+  (() => {
+    let frontImg = null;
+    let backImg = null;
+
+    function drawCardContained(ctx, img, boxX, boxY, boxW, boxH, bw, border) {
+      const ratio = img.naturalWidth / img.naturalHeight;
+      let w = boxW;
+      let h = w / ratio;
+      if (h > boxH) { h = boxH; w = h * ratio; }
+      const x = boxX + (boxW - w) / 2;
+      const y = boxY + (boxH - h) / 2;
+      ctx.save();
+      if (bw) {
+        const tmp = document.createElement("canvas");
+        tmp.width = Math.round(w);
+        tmp.height = Math.round(h);
+        const tctx = tmp.getContext("2d");
+        tctx.drawImage(img, 0, 0, tmp.width, tmp.height);
+        const imgData = tctx.getImageData(0, 0, tmp.width, tmp.height);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = Math.min(255, Math.max(0, (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] - 128) * 1.12 + 128));
+          d[i] = d[i + 1] = d[i + 2] = lum;
+        }
+        tctx.putImageData(imgData, 0, 0);
+        ctx.drawImage(tmp, x, y, w, h);
+      } else {
+        ctx.drawImage(img, x, y, w, h);
+      }
+      if (border) {
+        ctx.strokeStyle = "#888888";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, h);
+      }
+      ctx.restore();
+    }
+
+    function renderIdCardSheet() {
+      if (!frontImg && !backImg) return;
+      const canvas = $("idcard-canvas");
+      // A4 portrait at 150 DPI: 1240 x 1754 px
+      canvas.width = 1240;
+      canvas.height = 1754;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const bw = $("idcard-bw").checked;
+      const border = $("idcard-border").checked;
+      // Practical ID card box (~95 x 60 mm at 150 DPI = 560 x 355 px)
+      const boxW = 560;
+      const boxH = 360;
+      const gap = 90;
+      const totalH = (frontImg && backImg) ? (boxH * 2 + gap) : boxH;
+      const startY = (canvas.height - totalH) / 2;
+      const boxX = (canvas.width - boxW) / 2;
+
+      if (frontImg) drawCardContained(ctx, frontImg, boxX, startY, boxW, boxH, bw, border);
+      if (backImg) {
+        const y2 = frontImg ? startY + boxH + gap : startY;
+        drawCardContained(ctx, backImg, boxX, y2, boxW, boxH, bw, border);
+      }
+      canvas.hidden = false;
+    }
+
+    function syncIdButtons() {
+      const ready = Boolean(frontImg && backImg);
+      $("idcard-export-pdf").disabled = !ready;
+      $("idcard-export-png").disabled = !ready;
+      if ($("idcard-share")) $("idcard-share").disabled = !ready;
+    }
+
+    $("idcard-front-file").addEventListener("change", async () => {
+      setPickedLabel("idcard-front-file", $("idcard-front-file").files);
+      try {
+        const { image } = await loadImage($("idcard-front-file"));
+        frontImg = image;
+        renderIdCardSheet();
+        syncIdButtons();
+        status("idcard-status", backImg ? "Both sides ready on A4 sheet!" : "Front loaded! Now select the Back side.");
+      } catch (error) {
+        status("idcard-status", error.message || "Could not load front image.", true);
+      }
+    });
+
+    $("idcard-back-file").addEventListener("change", async () => {
+      setPickedLabel("idcard-back-file", $("idcard-back-file").files);
+      try {
+        const { image } = await loadImage($("idcard-back-file"));
+        backImg = image;
+        renderIdCardSheet();
+        syncIdButtons();
+        status("idcard-status", frontImg ? "Both sides ready on A4 sheet! Export 1-Page PDF." : "Back loaded! Now select the Front side.");
+      } catch (error) {
+        status("idcard-status", error.message || "Could not load back image.", true);
+      }
+    });
+
+    ["idcard-bw", "idcard-border"].forEach((id) => {
+      $(id).addEventListener("change", renderIdCardSheet);
+    });
+
+    $("idcard-export-pdf").addEventListener("click", async () => {
+      try {
+        if (!frontImg || !backImg) throw new Error("Choose both Front and Back photos.");
+        renderIdCardSheet();
+        const pdfBlob = buildJpegPdfBlob([{ canvas: $("idcard-canvas"), pageWidthPt: 595.28, pageHeightPt: 841.89 }]);
+        await download(pdfBlob, "id-card-a4-print.pdf");
+        status("idcard-status", `1-Page A4 PDF exported · ${bytes(pdfBlob.size)} (100% offline)!`);
+      } catch (error) {
+        status("idcard-status", error.message || "Could not export PDF.", true);
+      }
+    });
+
+    $("idcard-export-png").addEventListener("click", async () => {
+      try {
+        if (!frontImg || !backImg) throw new Error("Choose both Front and Back photos.");
+        renderIdCardSheet();
+        const blob = await canvasBlob($("idcard-canvas"), "image/png");
+        await download(blob, "id-card-a4-print.png");
+        status("idcard-status", `A4 PNG exported · ${bytes(blob.size)}.`);
+      } catch (error) {
+        status("idcard-status", error.message || "Could not export PNG.", true);
+      }
+    });
+
+    if ($("idcard-share")) {
+      $("idcard-share").addEventListener("click", async () => {
+        if (!frontImg || !backImg) return;
+        $("idcard-share").disabled = true;
+        try {
+          renderIdCardSheet();
+          const pdfBlob = buildJpegPdfBlob([{ canvas: $("idcard-canvas"), pageWidthPt: 595.28, pageHeightPt: 841.89 }]);
+          await shareExportBlob(pdfBlob, "id-card-a4-print.pdf", "ID Card A4 Print PDF");
+        } finally {
+          syncIdButtons();
+        }
+      });
+    }
   })();
 
   window.addEventListener("beforeunload", () => {

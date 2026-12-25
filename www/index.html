@@ -645,6 +645,46 @@
     }
     .kb-chip:hover, .kb-chip.active { border-color: var(--accent); background: rgba(165, 119, 255, .18); }
 
+    /* Batch 2: Privacy Scrubber, Redactor, Passport Crop, Screenshot Beautifier, ID Card */
+    .risk-card {
+      margin-top: 14px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface-raised);
+    }
+    .risk-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .risk-score-pill {
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .risk-score-pill.low { background: rgba(34, 197, 94, .16); color: #6ee7b7; border-color: rgba(34, 197, 94, .35); }
+    .risk-score-pill.med { background: rgba(245, 158, 11, .16); color: #fcd34d; border-color: rgba(245, 158, 11, .35); }
+    .risk-score-pill.high { background: rgba(239, 68, 68, .18); color: #fca5a5; border-color: rgba(239, 68, 68, .4); }
+    .risk-bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 10px; }
+    .risk-bar-fill { height: 100%; width: 0%; transition: width .25s ease, background .25s ease; border-radius: 99px; }
+    .risk-list { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .risk-list li strong { color: var(--text); }
+    .redact-canvas { touch-action: none; cursor: crosshair; }
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .swatch-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 2px solid rgba(255,255,255,.16);
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease;
+    }
+    .swatch-btn:hover { transform: translateY(-2px); }
+    .swatch-btn.active { border-color: #fff; box-shadow: 0 0 0 3px rgba(165, 119, 255, .35); }
+    .passport-crop-wrap { margin-top: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+    .passport-crop-canvas { touch-action: none; cursor: grab; max-width: 280px; width: 100%; border-radius: 10px; }
+    .passport-crop-canvas:active { cursor: grabbing; }
+    .dual-upload-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+
     /* Recent Activity Card */
     .activity-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .activity-clear {
@@ -1337,8 +1377,28 @@
         </button>
         <button class="tool-launch" type="button" data-tool="passport">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.2"/><path d="M5.5 16.5c.8-2 2.1-3 3.5-3s2.7 1 3.5 3"/><line x1="15" y1="9" x2="19" y2="9"/><line x1="15" y1="13" x2="19" y2="13"/></svg></span>
-          <strong>Passport Photo Sheet <span class="pro-badge">NEW</span></strong>
-          <small>A4 or 4×6 sheet with 6, 8 or 12 ID copies · PNG &amp; PDF export.</small>
+          <strong>Passport &amp; Visa Photo Grid <span class="pro-badge">3.6</span></strong>
+          <small>US 2×2", India 35×45mm, Exam strip, face guide &amp; 4×6 print sheet.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="exif">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <strong>EXIF / GPS Privacy Scrubber <span class="pro-badge">NEW</span></strong>
+          <small>0–100 privacy risk score for GPS &amp; camera info · 1-tap clean export.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="redact">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="8" width="12" height="3" fill="currentColor"/><line x1="6" y1="15" x2="14" y2="15"/></svg></span>
+          <strong>True Blackout PDF / KYC Redactor <span class="pro-badge">NEW</span></strong>
+          <small>Draw permanent blackouts on Aadhaar, PAN, SSN &amp; export flattened PDF/PNG.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="beautify">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg></span>
+          <strong>Screenshot Beautifier <span class="pro-badge">NEW</span></strong>
+          <small>Gradient backdrops, padding, rounded corners, shadow &amp; window dots.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="idcard">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/></svg></span>
+          <strong>ID Card Front + Back to PDF <span class="pro-badge">NEW</span></strong>
+          <small>Place front &amp; back on 1 centered A4 print PDF with optional B&amp;W mode.</small>
         </button>
       </div>
     </section>
@@ -1790,10 +1850,10 @@
         <p class="tool-status" id="pdf-status" role="status"></p>
       </section>
 
-      <!-- 12. Passport Photo Sheet -->
-      <section class="card tool-panel" id="panel-passport" data-title="Passport Photo Sheet" hidden>
-        <h2>Passport Photo Sheet <span class="pro-badge">NEW</span></h2>
-        <p>Arrange passport-size copies on a printable A4 or 4×6 inch sheet with optional cutting borders. Export as crisp PNG or PDF directly on your device.</p>
+      <!-- 12. Passport / Visa Photo + Print Grid Sheet -->
+      <section class="card tool-panel" id="panel-passport" data-title="Passport & Visa Photo Grid" hidden>
+        <h2>Passport &amp; Visa Photo Grid <span class="pro-badge">3.6</span></h2>
+        <p>Pan &amp; zoom with a live face-guide outline (no AI background edits so official rules stay respected). Export a single photo or a 4×6 inch print-ready grid offline.</p>
         <label class="upload-drop" for="passport-file" data-drop-for="passport-file">
           <input id="passport-file" type="file" accept="image/*">
           <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -1802,28 +1862,192 @@
           <p class="upload-picked" id="passport-picked" hidden></p>
         </label>
         <div class="tool-fields">
-          <label>Sheet size
-            <select id="passport-sheet">
-              <option value="4x6">4 × 6 inch (Photo print)</option>
-              <option value="a4">A4 Sheet</option>
+          <label>Photo preset
+            <select id="passport-preset">
+              <option value="us">US Visa / Passport (2×2 in)</option>
+              <option value="in">India Passport (35×45 mm)</option>
+              <option value="exam">Exam Form (35×45 mm + Name/Date strip)</option>
             </select>
           </label>
-          <label>Copies
-            <select id="passport-copies">
-              <option value="6">6 copies</option>
-              <option value="8" selected>8 copies</option>
-              <option value="12">12 copies</option>
+          <label>Export layout
+            <select id="passport-layout">
+              <option value="single">Single Photo (300 DPI)</option>
+              <option value="4x6-4">4 × 6 in Print Grid (4 copies)</option>
+              <option value="4x6-8" selected>4 × 6 in Print Grid (8 copies)</option>
+              <option value="a4-8">A4 Print Grid (8 copies)</option>
+              <option value="a4-12">A4 Print Grid (12 copies)</option>
             </select>
           </label>
         </div>
+        <div class="tool-fields" id="passport-exam-fields" hidden>
+          <label>Candidate Name (optional)
+            <input id="passport-exam-name" type="text" maxlength="40" placeholder="e.g. RAHUL SHARMA">
+          </label>
+          <label>Date of Photo (optional)
+            <input id="passport-exam-date" type="text" maxlength="24" placeholder="e.g. 25/12/2026">
+          </label>
+        </div>
+        <div class="passport-crop-wrap" id="passport-crop-wrap" hidden>
+          <span class="tool-note">Drag photo to position inside face guide · Use slider to zoom</span>
+          <canvas id="passport-crop-canvas" class="passport-crop-canvas" width="280" height="360"></canvas>
+          <div class="tool-fields" style="width:100%; margin-top:4px;">
+            <label>Zoom (<span id="passport-zoom-val">1.0×</span>)
+              <input id="passport-zoom" type="range" min="1" max="3" step="0.05" value="1">
+            </label>
+            <div style="display:flex; align-items:flex-end;">
+              <button class="tool-secondary" id="passport-reset-crop" type="button">Reset Crop</button>
+            </div>
+          </div>
+        </div>
         <label class="checkbox-row"><input id="passport-border" type="checkbox" checked> Add thin cutting border</label>
         <div class="tool-actions">
-          <button class="primary-button" id="passport-export-png" type="button" disabled>Export PNG sheet</button>
-          <button class="tool-secondary" id="passport-export-pdf" type="button" disabled>Export PDF sheet</button>
+          <button class="primary-button" id="passport-export-png" type="button" disabled>Export PNG</button>
+          <button class="tool-secondary" id="passport-export-pdf" type="button" disabled>Export PDF</button>
           <button class="tool-secondary share-action-btn" id="passport-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
         </div>
         <p class="tool-status" id="passport-status" role="status"></p>
         <canvas id="passport-canvas" hidden></canvas>
+      </section>
+
+      <!-- 15. EXIF / GPS Privacy Scrubber + Risk Score -->
+      <section class="card tool-panel" id="panel-exif" data-title="EXIF / GPS Privacy Scrubber" hidden>
+        <h2>EXIF / GPS Privacy Scrubber <span class="pro-badge">NEW</span></h2>
+        <p>Inspect hidden GPS coordinates, camera model, software &amp; timestamps locally on your device. Strip all metadata in 1 tap before sharing.</p>
+        <label class="upload-drop" for="exif-file" data-drop-for="exif-file">
+          <input id="exif-file" type="file" accept="image/*">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <p class="drop-title">Drop photo here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span></span>
+          <p class="upload-picked" id="exif-picked" hidden></p>
+        </label>
+        <div class="risk-card" id="exif-risk-card" hidden>
+          <div class="risk-head">
+            <strong id="exif-risk-title">Privacy Risk Score</strong>
+            <span class="risk-score-pill low" id="exif-risk-pill">0 / 100 · Clean</span>
+          </div>
+          <div class="risk-bar"><div class="risk-bar-fill" id="exif-risk-bar"></div></div>
+          <ul class="risk-list" id="exif-findings"></ul>
+        </div>
+        <div class="tool-fields">
+          <label>Output format
+            <select id="exif-format">
+              <option value="image/jpeg">JPEG (Smallest, strips all EXIF)</option>
+              <option value="image/png">PNG (Lossless, strips all metadata)</option>
+              <option value="image/webp">WEBP (Modern, strips all metadata)</option>
+            </select>
+          </label>
+        </div>
+        <div class="tool-actions">
+          <button class="primary-button" id="exif-clean-export" type="button" disabled>Clean &amp; Export</button>
+          <button class="tool-secondary share-action-btn" id="exif-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <p class="tool-status" id="exif-status" role="status"></p>
+        <canvas id="exif-canvas" hidden></canvas>
+      </section>
+
+      <!-- 16. True Blackout PDF / KYC Redactor -->
+      <section class="card tool-panel" id="panel-redact" data-title="True Blackout PDF / KYC Redactor" hidden>
+        <h2>True Blackout PDF / KYC Redactor <span class="pro-badge">NEW</span></h2>
+        <p>Draw solid black boxes over Aadhaar, PAN, SSN, or bank details. Exports as a flattened rasterized PDF or PNG so hidden text underneath can never be copied or recovered.</p>
+        <label class="upload-drop" for="redact-file" data-drop-for="redact-file">
+          <input id="redact-file" type="file" accept="image/*,application/pdf,.pdf">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="8" width="12" height="3" fill="currentColor"/><line x1="6" y1="15" x2="14" y2="15"/></svg></span>
+          <p class="drop-title">Drop document image or scanned PDF here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">PDF</span></span>
+          <p class="upload-picked" id="redact-picked" hidden></p>
+        </label>
+        <div class="tool-actions" id="redact-page-bar" hidden>
+          <button class="tool-secondary" id="redact-prev-page" type="button">← Prev Page</button>
+          <span class="tool-note" id="redact-page-label" style="align-self:center;">Page 1 of 1</span>
+          <button class="tool-secondary" id="redact-next-page" type="button">Next Page →</button>
+        </div>
+        <div class="tool-actions">
+          <button class="tool-secondary" id="redact-undo" type="button" disabled>Undo Box</button>
+          <button class="tool-secondary" id="redact-clear" type="button" disabled>Clear All</button>
+          <button class="primary-button" id="redact-export-pdf" type="button" disabled>Export Flattened PDF</button>
+          <button class="tool-secondary" id="redact-export-png" type="button" disabled>Export PNG</button>
+          <button class="tool-secondary share-action-btn" id="redact-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <p class="tool-status" id="redact-status" role="status"></p>
+        <canvas id="redact-canvas" class="redact-canvas" hidden></canvas>
+      </section>
+
+      <!-- 17. Screenshot Beautifier -->
+      <section class="card tool-panel" id="panel-beautify" data-title="Screenshot Beautifier" hidden>
+        <h2>Screenshot Beautifier <span class="pro-badge">NEW</span></h2>
+        <p>Frame any screenshot with smooth gradient backdrops, padding, rounded corners, drop shadow, and an optional window dots bar. Exports crisp PNG offline.</p>
+        <label class="upload-drop" for="beautify-file" data-drop-for="beautify-file">
+          <input id="beautify-file" type="file" accept="image/*">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg></span>
+          <p class="drop-title">Drop screenshot here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">PNG</span><span class="file-type">JPG</span><span class="file-type">WEBP</span></span>
+          <p class="upload-picked" id="beautify-picked" hidden></p>
+        </label>
+        <div style="margin-top:12px;">
+          <span class="tool-note">Background gradient preset</span>
+          <div class="swatch-row" id="beautify-swatches">
+            <button type="button" class="swatch-btn active" data-grad="0" title="Purple Dusk" style="background:linear-gradient(135deg,#667eea,#764ba2);"></button>
+            <button type="button" class="swatch-btn" data-grad="1" title="Sunset Peach" style="background:linear-gradient(135deg,#ff758c,#ff7eb3);"></button>
+            <button type="button" class="swatch-btn" data-grad="2" title="Ocean Blue" style="background:linear-gradient(135deg,#2193b0,#6dd5ed);"></button>
+            <button type="button" class="swatch-btn" data-grad="3" title="Mint Emerald" style="background:linear-gradient(135deg,#11998e,#38ef7d);"></button>
+            <button type="button" class="swatch-btn" data-grad="4" title="Amber Gold" style="background:linear-gradient(135deg,#f7971e,#ffd200);"></button>
+            <button type="button" class="swatch-btn" data-grad="5" title="Midnight Slate" style="background:linear-gradient(135deg,#141e30,#243b55);"></button>
+            <button type="button" class="swatch-btn" data-grad="6" title="Soft Pearl" style="background:linear-gradient(135deg,#e0eafc,#cfdef3);"></button>
+          </div>
+        </div>
+        <div class="tool-fields">
+          <label>Padding (<span id="beautify-pad-val">56</span> px)
+            <input id="beautify-pad" type="range" min="0" max="140" step="4" value="56">
+          </label>
+          <label>Rounded Corners (<span id="beautify-radius-val">18</span> px)
+            <input id="beautify-radius" type="range" min="0" max="44" step="2" value="18">
+          </label>
+          <label>Shadow
+            <select id="beautify-shadow">
+              <option value="subtle">Subtle Shadow</option>
+              <option value="deep" selected>Deep Shadow</option>
+              <option value="none">No Shadow</option>
+            </select>
+          </label>
+        </div>
+        <label class="checkbox-row"><input id="beautify-dots" type="checkbox" checked> Add top window dots bar</label>
+        <div class="tool-actions">
+          <button class="primary-button" id="beautify-export" type="button" disabled>Export PNG</button>
+          <button class="tool-secondary share-action-btn" id="beautify-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <p class="tool-status" id="beautify-status" role="status"></p>
+        <canvas id="beautify-canvas" hidden></canvas>
+      </section>
+
+      <!-- 18. ID Card Front + Back -> 1-Page Print PDF -->
+      <section class="card tool-panel" id="panel-idcard" data-title="ID Card Front + Back to PDF" hidden>
+        <h2>ID Card Front + Back to PDF <span class="pro-badge">NEW</span></h2>
+        <p>Pick front and back photos of any ID card (Aadhaar, PAN, Voter ID, Driver's License) and place both centered on one A4 print-ready PDF page.</p>
+        <div class="dual-upload-grid">
+          <label class="upload-drop" for="idcard-front-file" data-drop-for="idcard-front-file">
+            <input id="idcard-front-file" type="file" accept="image/*">
+            <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><line x1="13" y1="10" x2="18" y2="10"/><line x1="13" y1="14" x2="17" y2="14"/></svg></span>
+            <p class="drop-title">1. Front Side</p>
+            <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span></span>
+            <p class="upload-picked" id="idcard-front-picked" hidden></p>
+          </label>
+          <label class="upload-drop" for="idcard-back-file" data-drop-for="idcard-back-file">
+            <input id="idcard-back-file" type="file" accept="image/*">
+            <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="6" y1="14" x2="15" y2="14"/></svg></span>
+            <p class="drop-title">2. Back Side</p>
+            <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span></span>
+            <p class="upload-picked" id="idcard-back-picked" hidden></p>
+          </label>
+        </div>
+        <label class="checkbox-row"><input id="idcard-bw" type="checkbox"> Black &amp; White (B&amp;W) print mode</label>
+        <label class="checkbox-row"><input id="idcard-border" type="checkbox" checked> Add thin cutting border</label>
+        <div class="tool-actions">
+          <button class="primary-button" id="idcard-export-pdf" type="button" disabled>Export 1-Page A4 PDF</button>
+          <button class="tool-secondary" id="idcard-export-png" type="button" disabled>Export PNG</button>
+          <button class="tool-secondary share-action-btn" id="idcard-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <p class="tool-status" id="idcard-status" role="status"></p>
+        <canvas id="idcard-canvas" hidden></canvas>
       </section>
 
       <!-- 13. AI Background Remover & Changer (Fixed Step Numbering, Hidden Conditional Fields, Color Picker, Compare Slider) -->
@@ -2057,7 +2281,11 @@
             <option value="Social &amp; DP Cropper">Social &amp; DP Cropper</option>
             <option value="Thumbnail &amp; Watermark Editor">Thumbnail &amp; Watermark Editor</option>
             <option value="Image to PDF">Image to PDF</option>
-            <option value="Passport Photo Sheet">Passport Photo Sheet</option>
+            <option value="Passport &amp; Visa Photo Grid">Passport &amp; Visa Photo Grid</option>
+            <option value="EXIF / GPS Privacy Scrubber">EXIF / GPS Privacy Scrubber</option>
+            <option value="True Blackout PDF / KYC Redactor">True Blackout PDF / KYC Redactor</option>
+            <option value="Screenshot Beautifier">Screenshot Beautifier</option>
+            <option value="ID Card Front + Back to PDF">ID Card Front + Back to PDF</option>
             <option value="QR Code Maker">QR Code Maker</option>
             <option value="TrimDock Assistant">TrimDock Assistant</option>
           </select>
@@ -2298,7 +2526,7 @@
         else if (hash === "background" || hash === "ai-tools") { setDockActive("ai"); setTopNavActive("#ai-tools"); }
         else if (hash === "qr" || hash === "utility-tools") { setDockActive("home"); setTopNavActive("#utility-tools"); }
         else if (hash === "video-tools" || ["splitter", "trim", "audio", "frames", "resize", "gif"].includes(hash)) { setDockActive("video"); setTopNavActive("#video-tools"); }
-        else if (hash === "photo-tools" || ["compress", "convert", "crop", "editor", "passport"].includes(hash)) { setDockActive("photo"); setTopNavActive("#photo-tools"); }
+        else if (hash === "photo-tools" || ["compress", "convert", "crop", "editor", "passport", "exif", "redact", "beautify", "idcard"].includes(hash)) { setDockActive("photo"); setTopNavActive("#photo-tools"); }
         else { setDockActive("home"); setTopNavActive("#lobby"); }
       }
       window.addEventListener("hashchange", syncDockFromHash);
