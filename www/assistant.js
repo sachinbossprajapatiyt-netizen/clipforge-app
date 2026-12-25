@@ -183,6 +183,10 @@
       redact: () => `True Blackout PDF / KYC Redactor khol ${g("raha hoon", "rahi hoon")} — Aadhaar, PAN ya bank statement par permanent black box lagao! ⬛`,
       beautify: () => `Screenshot Beautifier khol ${g("raha hoon", "rahi hoon")} — gradient background, rounded corners aur window dots add karo! ✨`,
       idcard: () => `ID Card Front + Back to PDF tool khol ${g("raha hoon", "rahi hoon")} — dono sides ek A4 page par print-ready PDF banao! 🪪`,
+      darkslides: () => `Dark Slides → Light Print PDF khol ${g("raha hoon", "rahi hoon")} — black background slides ko crisp white print PDF mein badlo! 📄`,
+      coloring: () => `Photo → Coloring Page khol ${g("raha hoon", "rahi hoon")} — kisi bhi photo ko printable B&W outline mein badlo! 🎨`,
+      carousel: () => `Instagram Carousel Splitter khol ${g("raha hoon", "rahi hoon")} — wide photo ko 2, 3 ya 4 seamless swipe panels mein slice karo! 📱`,
+      contactsheet: () => `Video Contact Sheet khol ${g("raha hoon", "rahi hoon")} — 3×3 ya 4×4 timestamped thumbnail grid PNG banao! 🎞️`,
       crop: () => `Social & DP Cropper khol ${g("raha hoon", "rahi hoon")} — 9:16, 1:1, 4:5 ratios ke saath! 🖼️`,
       convert: () => `Photo Format Converter khol ${g("raha hoon", "rahi hoon")} — JPG, PNG, WEBP mein convert karo! 🔄`,
       editor: () => `Thumbnail & Watermark Editor khol ${g("raha hoon", "rahi hoon")}! ✍️`,
@@ -217,6 +221,10 @@
       redact: () => "Opening True Blackout PDF / KYC Redactor — draw permanent black boxes over Aadhaar, PAN, or SSN! ⬛",
       beautify: () => "Opening Screenshot Beautifier — add gradient backdrops, padding, rounded corners & window dots! ✨",
       idcard: () => "Opening ID Card Front + Back to PDF — center both sides on 1 A4 print-ready PDF page! 🪪",
+      darkslides: () => "Opening Dark Slides → Light Print PDF — invert dark slides into ink-saver white pages! 📄",
+      coloring: () => "Opening Photo → Printable Coloring Page — turn any photo into a crisp B&W outline! 🎨",
+      carousel: () => "Opening Instagram Carousel Splitter — slice wide photos into 2, 3, or 4 seamless panels + ZIP! 📱",
+      contactsheet: () => "Opening Video Contact Sheet — generate a 3×3 or 4×4 timestamped frame grid PNG! 🎞️",
       crop: () => "Opening Social & DP Cropper! 🖼️",
       convert: () => "Opening Photo Format Converter (JPG/PNG/WEBP)! 🔄",
       editor: () => "Opening Thumbnail & Watermark Editor! ✍️",
@@ -251,6 +259,10 @@
       redact: () => `True Blackout PDF / KYC Redactor खोल ${g("रहा हूँ", "रही हूँ")} — आधार, पैन या बैंक डिटेल्स को ब्लैकआउट करें! ⬛`,
       beautify: () => `Screenshot Beautifier खोल ${g("रहा हूँ", "रही हूँ")} — ग्रेडिएंट बैकग्राउंड और राउंडेड कॉर्नर जोड़ें! ✨`,
       idcard: () => `ID Card Front + Back to PDF खोल ${g("रहा हूँ", "रही हूँ")} — दोनों साइड एक A4 पेज पर प्रिंट PDF बनाएं! 🪪`,
+      darkslides: () => `Dark Slides → Light Print PDF खोल ${g("रहा हूँ", "रही हूँ")} — डार्क स्लाइड्स को सफेद प्रिंट PDF में बदलें! 📄`,
+      coloring: () => `Photo → Coloring Page खोल ${g("रहा हूँ", "रही हूँ")} — फोटो को प्रिंटेबल कलरिंग आउटलाइन में बदलें! 🎨`,
+      carousel: () => `Instagram Carousel Splitter खोल ${g("रहा हूँ", "रही हूँ")} — वाइड फोटो को सीमलेस स्लाइस में काटें! 📱`,
+      contactsheet: () => `Video Contact Sheet खोल ${g("रहा हूँ", "रही हूँ")} — वीडियो से 3×3 या 4×4 थंबनेल ग्रिड बनाएं! 🎞️`,
       crop: () => `Social & DP Cropper खोल ${g("रहा हूँ", "रही हूँ")}! 🖼️`,
       convert: () => `Photo Format Converter खोल ${g("रहा हूँ", "रही हूँ")}! 🔄`,
       editor: () => `Thumbnail & Watermark Editor खोल ${g("रहा हूँ", "रही हूँ")}! ✍️`,
@@ -285,6 +297,10 @@
       redact: () => "True Blackout PDF / KYC Redactor उघडत आहे — आधार, पॅन किंवा बँक तपशील ब्लॅकआउट करा! ⬛",
       beautify: () => "Screenshot Beautifier उघडत आहे — ग्रेडियंट बॅकग्राउंड आणि राउंडेड कॉर्नर जोडा! ✨",
       idcard: () => "ID Card Front + Back to PDF उघडत आहे — दोन्ही बाजू एका A4 पेजवर प्रिंट PDF बनवा! 🪪",
+      darkslides: () => "Dark Slides → Light Print PDF उघडत आहे — डार्क स्लाइड्स पांढऱ्या प्रिंट PDF मध्ये बदला! 📄",
+      coloring: () => "Photo → Coloring Page उघडत आहे — फोटोचे कलरिंग आउटलाइन बनवा! 🎨",
+      carousel: () => "Instagram Carousel Splitter उघडत आहे — वाइड फोटो सीमलेस पॅनेल्समध्ये कापा! 📱",
+      contactsheet: () => "Video Contact Sheet उघडत आहे — व्हिडिओचे 3×3 किंवा 4×4 थंबनेल ग्रिड बनवा! 🎞️",
       crop: () => "Social & DP Cropper उघडत आहे! 🖼️",
       convert: () => "Photo Format Converter उघडत आहे! 🔄",
       editor: () => "Thumbnail & Watermark Editor उघडत आहे! ✍️",
@@ -319,6 +335,10 @@
       redact: () => "¡Abriendo Redactor Blackout PDF / KYC — oculta datos sensibles de forma permanente! ⬛",
       beautify: () => "¡Abriendo Embellecedor de Capturas — fondos degradados, bordes redondeados y sombra! ✨",
       idcard: () => "¡Abriendo ID Card Frente + Reverso a PDF A4 en 1 página! 🪪",
+      darkslides: () => "¡Abriendo Dark Slides → Light Print PDF para ahorrar tinta al imprimir! 📄",
+      coloring: () => "¡Abriendo Foto → Página para Colorear con detección de bordes! 🎨",
+      carousel: () => "¡Abriendo Divisor de Carrusel de Instagram en 2, 3 o 4 paneles! 📱",
+      contactsheet: () => "¡Abriendo Hoja de Contactos de Video (cuadrícula 3×3 o 4×4)! 🎞️",
       crop: () => "¡Abriendo Recortador Social y DP! 🖼️",
       convert: () => "¡Abriendo Convertidor de Formato de Foto! 🔄",
       editor: () => "¡Abriendo Editor de Miniaturas y Marcas! ✍️",
@@ -477,17 +497,45 @@
       return;
     }
 
-    // 3. QR Code / Video QR
-    if (/(\bqr\b|scan|upi qr|whatsapp qr|video qr)/i.test(low)) {
+    // 3. QR Code / Video QR / Smart QR Pack
+    if (/(\bqr\b|scan|upi qr|whatsapp qr|video qr|wifi qr|wi-fi qr|vcard|contact qr)/i.test(low)) {
       const isVid = /(video|drive|youtube|yt|reel link)/i.test(low);
+      const isWifi = /(wifi|wi-fi)/i.test(low);
+      const isVcard = /(vcard|contact)/i.test(low);
+      const isUpi = /(upi)/i.test(low);
       openToolById("qr");
       const mode = $("qr-mode");
-      if (mode && isVid) {
-        mode.value = "video";
+      if (mode) {
+        if (isVid) mode.value = "video";
+        else if (isWifi) mode.value = "wifi";
+        else if (isVcard) mode.value = "vcard";
+        else if (isUpi) mode.value = "upi";
         mode.dispatchEvent(new Event("change", { bubbles: true }));
       }
       addMessage("bot", dict.qr(isVid));
       maybeShowClosing();
+      return;
+    }
+
+    // 3a. Batch 3 Creative & Student Tools
+    if (/(dark slide|ink.?saver|invert.*pdf|invert.*slide|light print|black.*white.*slide)/i.test(low)) {
+      openToolById("darkslides");
+      guideWithFolder(dict.darkslides(), "darkslides-file", fromDirectTap);
+      return;
+    }
+    if (/(coloring|colouring|line art|sobel|outline|sketch.*page)/i.test(low)) {
+      openToolById("coloring");
+      guideWithFolder(dict.coloring(), "coloring-file", fromDirectTap);
+      return;
+    }
+    if (/(carousel|seamless|swipe|insta.*split|panorama.*split)/i.test(low)) {
+      openToolById("carousel");
+      guideWithFolder(dict.carousel(), "carousel-file", fromDirectTap);
+      return;
+    }
+    if (/(contact sheet|thumbnail grid|3x3|4x4|video grid)/i.test(low)) {
+      openToolById("contactsheet");
+      guideWithFolder(dict.contactsheet(), "contactsheet-file", fromDirectTap);
       return;
     }
 

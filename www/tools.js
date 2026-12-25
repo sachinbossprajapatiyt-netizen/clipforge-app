@@ -12,7 +12,7 @@
   const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
   const WARN_VIDEO_BYTES = 100 * 1024 * 1024;
   const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
-  const TOOL_IDS = ["splitter", "trim", "audio", "frames", "resize", "gif", "compress", "convert", "crop", "editor", "pdf", "passport", "exif", "redact", "beautify", "idcard", "background", "qr"];
+  const TOOL_IDS = ["splitter", "trim", "audio", "frames", "resize", "gif", "compress", "convert", "crop", "editor", "pdf", "passport", "exif", "redact", "beautify", "idcard", "darkslides", "coloring", "carousel", "contactsheet", "background", "qr"];
   const IMAGE_PASTE_TARGETS = {
     compress: "compress-file",
     convert: "convert-file",
@@ -24,6 +24,9 @@
     redact: "redact-file",
     beautify: "beautify-file",
     idcard: "idcard-front-file",
+    darkslides: "darkslides-file",
+    coloring: "coloring-file",
+    carousel: "carousel-file",
     background: "bg-file"
   };
 
@@ -2604,21 +2607,35 @@
     if (!qrMode) return;
     let lastQrPayload = "";
     let lastQrBlob = null;
+    const qrTabs = document.querySelectorAll("#qr-tabs .qr-tab");
 
     function syncQrFields() {
       const m = qrMode.value;
       $("qr-url-field").hidden = m !== "url";
       $("qr-video-field").hidden = m !== "video";
+      if ($("qr-wifi-field")) $("qr-wifi-field").hidden = m !== "wifi";
+      if ($("qr-vcard-field")) $("qr-vcard-field").hidden = m !== "vcard";
       $("qr-upi-field").hidden = m !== "upi";
       $("qr-wa-field").hidden = m !== "whatsapp";
       $("qr-text-field").hidden = m !== "text";
+      qrTabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.qrMode === m));
     }
     qrMode.addEventListener("change", syncQrFields);
+    qrTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        qrMode.value = tab.dataset.qrMode;
+        syncQrFields();
+      });
+    });
     syncQrFields();
 
     $("qr-fg").addEventListener("input", () => {
       $("qr-fg-hex").textContent = $("qr-fg").value;
     });
+
+    function escapeWifiField(val) {
+      return String(val || "").replace(/([\\;,:])/g, "\\$1");
+    }
 
     function buildQrPayload() {
       const m = qrMode.value;
@@ -2632,6 +2649,26 @@
         const v = ($("qr-video-url").value || "").trim();
         if (!/^https?:\/\/\S+/i.test(v)) throw new Error("Paste a valid video link starting with http:// or https://.");
         return v;
+      }
+      if (m === "wifi") {
+        const ssid = ($("qr-wifi-ssid").value || "").trim();
+        if (!ssid) throw new Error("Enter your Wi-Fi network name (SSID).");
+        const enc = ($("qr-wifi-enc").value || "WPA").trim();
+        const pass = ($("qr-wifi-pass").value || "").trim();
+        if (enc !== "nopass" && !pass) throw new Error("Enter the Wi-Fi password or choose None (Open).");
+        return `WIFI:T:${enc};S:${escapeWifiField(ssid)};P:${enc === "nopass" ? "" : escapeWifiField(pass)};;`;
+      }
+      if (m === "vcard") {
+        const name = ($("qr-vcard-name").value || "").trim();
+        const phone = ($("qr-vcard-phone").value || "").trim();
+        const email = ($("qr-vcard-email").value || "").trim();
+        if (!name && !phone) throw new Error("Enter at least a Name or Phone number for the contact QR.");
+        const lines = ["BEGIN:VCARD", "VERSION:3.0"];
+        if (name) lines.push(`FN:${name}`);
+        if (phone) lines.push(`TEL:${phone}`);
+        if (email) lines.push(`EMAIL:${email}`);
+        lines.push("END:VCARD");
+        return lines.join("\n");
       }
       if (m === "upi") {
         const pa = ($("qr-upi-id").value || "").trim();
@@ -2971,6 +3008,106 @@
     }
   })();
 
+  // Shared offline PDF JPEG extractor & pure-JS STORE ZIP builder
+  function extractPdfJpegBlobs(buffer) {
+    const data = new Uint8Array(buffer);
+    const blobs = [];
+    let i = 0;
+    while (i < data.length - 4) {
+      if (data[i] === 0xFF && data[i + 1] === 0xD8 && data[i + 2] === 0xFF && (data[i + 3] >= 0xC0 && data[i + 3] <= 0xFE)) {
+        let end = i + 4;
+        let foundEoi = false;
+        while (end < data.length - 1) {
+          if (data[end] === 0xFF && data[end + 1] === 0xD9) {
+            end += 2;
+            foundEoi = true;
+            break;
+          }
+          end += 1;
+        }
+        if (foundEoi && end - i > 512) {
+          blobs.push(new Blob([data.subarray(i, end)], { type: "image/jpeg" }));
+          i = end;
+          continue;
+        }
+      }
+      i += 1;
+    }
+    return blobs;
+  }
+
+  function blobToImage(blob) {
+    return new Promise((resolve, reject) => {
+      const url = createObjectUrl(blob);
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Could not decode page image."));
+      img.src = url;
+    });
+  }
+
+  async function buildOfflineZipBlob(entries) {
+    if (typeof window.JSZip === "function") {
+      const zip = new window.JSZip();
+      entries.forEach(({ filename, blob }) => zip.file(filename, blob));
+      return zip.generateAsync({ type: "blob", compression: "STORE" });
+    }
+    const crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i += 1) {
+      let c = i;
+      for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[i] = c >>> 0;
+    }
+    const crc32 = (u8) => {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < u8.length; i += 1) c = crcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    };
+    const enc = new TextEncoder();
+    const parts = [];
+    const central = [];
+    let offset = 0;
+    for (const entry of entries) {
+      const nameBytes = enc.encode(entry.filename);
+      const data = new Uint8Array(await entry.blob.arrayBuffer());
+      const crc = crc32(data);
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lh.set(nameBytes, 30);
+      parts.push(lh, data);
+
+      const ch = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      central.push(ch);
+      offset += lh.length + data.length;
+    }
+    const centralSize = central.reduce((s, a) => s + a.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, eocd], { type: "application/zip" });
+  }
+
   // 16. True Blackout PDF / KYC Redactor
   (() => {
     let redactPages = []; // Array of HTMLImageElement
@@ -2978,43 +3115,6 @@
     let redactRects = []; // Array of arrays of { x, y, w, h }
     let drawingRect = null;
     let lastRedactExport = null;
-
-    function extractPdfJpegBlobs(buffer) {
-      const data = new Uint8Array(buffer);
-      const blobs = [];
-      let i = 0;
-      while (i < data.length - 4) {
-        if (data[i] === 0xFF && data[i + 1] === 0xD8 && data[i + 2] === 0xFF && (data[i + 3] >= 0xC0 && data[i + 3] <= 0xFE)) {
-          let end = i + 4;
-          let foundEoi = false;
-          while (end < data.length - 1) {
-            if (data[end] === 0xFF && data[end + 1] === 0xD9) {
-              end += 2;
-              foundEoi = true;
-              break;
-            }
-            end += 1;
-          }
-          if (foundEoi && end - i > 512) {
-            blobs.push(new Blob([data.subarray(i, end)], { type: "image/jpeg" }));
-            i = end;
-            continue;
-          }
-        }
-        i += 1;
-      }
-      return blobs;
-    }
-
-    function blobToImage(blob) {
-      return new Promise((resolve, reject) => {
-        const url = createObjectUrl(blob);
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error("Could not decode page image."));
-        img.src = url;
-      });
-    }
 
     function renderRedactCanvas() {
       const img = redactPages[redactPageIdx];
@@ -3471,6 +3571,536 @@
         }
       });
     }
+  })();
+
+  // 19. Dark Slides -> Ink-Saver Light Print PDF
+  (() => {
+    const fileInput = $("darkslides-file");
+    if (!fileInput) return;
+    let pages = [];
+    let pageIdx = 0;
+    let lastBlob = null;
+    let lastName = "light-slides.pdf";
+
+    function processSlideToCanvas(img, canvas) {
+      const maxDim = 1800;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const gray = $("darkslides-grayscale").checked;
+      const contrast = Number($("darkslides-contrast").value || 130) / 100;
+      for (let i = 0; i < d.length; i += 4) {
+        let r = 255 - d[i];
+        let g = 255 - d[i + 1];
+        let b = 255 - d[i + 2];
+        if (gray) {
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          r = g = b = lum;
+        }
+        r = Math.min(255, Math.max(0, (r - 128) * contrast + 128));
+        g = Math.min(255, Math.max(0, (g - 128) * contrast + 128));
+        b = Math.min(255, Math.max(0, (b - 128) * contrast + 128));
+        d[i] = r;
+        d[i + 1] = g;
+        d[i + 2] = b;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function renderCurrent() {
+      const img = pages[pageIdx];
+      if (!img) return;
+      const canvas = $("darkslides-canvas");
+      processSlideToCanvas(img, canvas);
+      canvas.hidden = false;
+      $("darkslides-page-bar").hidden = pages.length <= 1;
+      $("darkslides-page-label").textContent = `Page ${pageIdx + 1} of ${pages.length}`;
+      $("darkslides-prev").disabled = pageIdx <= 0;
+      $("darkslides-next").disabled = pageIdx >= pages.length - 1;
+    }
+
+    $("darkslides-contrast").addEventListener("input", () => {
+      $("darkslides-contrast-val").textContent = `${$("darkslides-contrast").value}%`;
+      renderCurrent();
+    });
+    $("darkslides-grayscale").addEventListener("change", renderCurrent);
+    $("darkslides-prev").addEventListener("click", () => {
+      if (pageIdx > 0) { pageIdx -= 1; renderCurrent(); }
+    });
+    $("darkslides-next").addEventListener("click", () => {
+      if (pageIdx < pages.length - 1) { pageIdx += 1; renderCurrent(); }
+    });
+
+    fileInput.addEventListener("change", async () => {
+      const files = Array.from(fileInput.files || []);
+      setPickedLabel("darkslides-file", files);
+      lastBlob = null;
+      $("darkslides-share").disabled = true;
+      if (!files.length) return;
+      try {
+        pages = [];
+        pageIdx = 0;
+        status("darkslides-status", "Inverting dark slides offline…");
+        for (const f of files) {
+          if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+            const buf = await f.arrayBuffer();
+            const jpegs = extractPdfJpegBlobs(buf);
+            if (!jpegs.length) {
+              throw new Error("This PDF uses vector/compressed streams. Export slides as PNG/JPG screenshots and drop them here.");
+            }
+            for (const b of jpegs.slice(0, 30)) pages.push(await blobToImage(b));
+          } else {
+            pages.push(await blobToImage(f));
+          }
+        }
+        renderCurrent();
+        $("darkslides-export-pdf").disabled = false;
+        $("darkslides-export-png").disabled = false;
+        status("darkslides-status", `Ready · ${pages.length} slide${pages.length === 1 ? "" : "s"} converted to ink-saver white.`);
+      } catch (err) {
+        status("darkslides-status", err.message || "Could not load slides.", true);
+      }
+    });
+
+    function buildAllSlidesPdf() {
+      const tmp = document.createElement("canvas");
+      const pdfPages = pages.map((img) => {
+        processSlideToCanvas(img, tmp);
+        const clone = document.createElement("canvas");
+        clone.width = tmp.width;
+        clone.height = tmp.height;
+        clone.getContext("2d").drawImage(tmp, 0, 0);
+        const landscape = clone.width >= clone.height;
+        const pageW = landscape ? 841.89 : 595.28;
+        const pageH = landscape ? 595.28 : 841.89;
+        return { canvas: clone, pageWidthPt: pageW, pageHeightPt: pageH };
+      });
+      return buildJpegPdfBlob(pdfPages);
+    }
+
+    $("darkslides-export-pdf").addEventListener("click", async () => {
+      try {
+        if (!pages.length) throw new Error("Choose slides or images first.");
+        const pdfBlob = buildAllSlidesPdf();
+        lastBlob = pdfBlob;
+        lastName = "ink-saver-light-slides.pdf";
+        $("darkslides-share").disabled = false;
+        await download(pdfBlob, lastName);
+        status("darkslides-status", `Print-ready PDF exported (${pages.length} page${pages.length === 1 ? "" : "s"}, ${bytes(pdfBlob.size)}).`);
+      } catch (err) {
+        status("darkslides-status", err.message || "Could not export PDF.", true);
+      }
+    });
+
+    $("darkslides-export-png").addEventListener("click", async () => {
+      try {
+        if (!pages[pageIdx]) throw new Error("Choose slides or images first.");
+        renderCurrent();
+        const blob = await canvasBlob($("darkslides-canvas"), "image/png");
+        lastBlob = blob;
+        lastName = `light-slide-${pageIdx + 1}.png`;
+        $("darkslides-share").disabled = false;
+        await download(blob, lastName);
+        status("darkslides-status", `Exported ${lastName} (${bytes(blob.size)}).`);
+      } catch (err) {
+        status("darkslides-status", err.message || "Could not export PNG.", true);
+      }
+    });
+
+    $("darkslides-share").addEventListener("click", async () => {
+      if (!lastBlob) return;
+      $("darkslides-share").disabled = true;
+      try {
+        await shareExportBlob(lastBlob, lastName, "Ink-Saver Light Slides");
+      } finally {
+        $("darkslides-share").disabled = !lastBlob;
+      }
+    });
+  })();
+
+  // 20. Photo -> Printable Coloring Page (Sobel Edge Detection)
+  (() => {
+    const fileInput = $("coloring-file");
+    if (!fileInput) return;
+    let sourceImg = null;
+    let grayCache = null;
+    let cacheW = 0;
+    let cacheH = 0;
+    let lastBlob = null;
+    let lastName = "coloring-page.png";
+
+    function prepareGrayscale(img) {
+      const maxDim = 1400;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      cacheW = Math.max(3, Math.round(img.naturalWidth * scale));
+      cacheH = Math.max(3, Math.round(img.naturalHeight * scale));
+      const c = $("coloring-canvas");
+      c.width = cacheW;
+      c.height = cacheH;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, cacheW, cacheH);
+      const src = ctx.getImageData(0, 0, cacheW, cacheH).data;
+      grayCache = new Uint8Array(cacheW * cacheH);
+      for (let i = 0, p = 0; i < src.length; i += 4, p += 1) {
+        grayCache[p] = Math.round(0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2]);
+      }
+    }
+
+    function renderColoring() {
+      if (!sourceImg || !grayCache) return;
+      const thresh = Number($("coloring-thresh").value || 38);
+      const soft = $("coloring-soft").checked;
+      const c = $("coloring-canvas");
+      const ctx = c.getContext("2d");
+      const out = ctx.createImageData(cacheW, cacheH);
+      const d = out.data;
+      const w = cacheW;
+      const h = cacheH;
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          const idx = (y * w + x) * 4;
+          if (x === 0 || y === 0 || x === w - 1 || y === h - 1) {
+            d[idx] = d[idx + 1] = d[idx + 2] = 255;
+            d[idx + 3] = 255;
+            continue;
+          }
+          const tl = grayCache[(y - 1) * w + (x - 1)];
+          const tc = grayCache[(y - 1) * w + x];
+          const tr = grayCache[(y - 1) * w + (x + 1)];
+          const ml = grayCache[y * w + (x - 1)];
+          const mr = grayCache[y * w + (x + 1)];
+          const bl = grayCache[(y + 1) * w + (x - 1)];
+          const bc = grayCache[(y + 1) * w + x];
+          const br = grayCache[(y + 1) * w + (x + 1)];
+          const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
+          const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
+          const mag = Math.sqrt(gx * gx + gy * gy) * 0.25;
+          let v;
+          if (soft) {
+            v = mag > thresh ? Math.max(0, 255 - (mag - thresh) * 6.5) : 255;
+          } else {
+            v = mag > thresh ? 0 : 255;
+          }
+          d[idx] = d[idx + 1] = d[idx + 2] = v;
+          d[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(out, 0, 0);
+      c.hidden = false;
+    }
+
+    $("coloring-thresh").addEventListener("input", () => {
+      $("coloring-thresh-val").textContent = $("coloring-thresh").value;
+      renderColoring();
+    });
+    $("coloring-soft").addEventListener("change", renderColoring);
+
+    fileInput.addEventListener("change", async () => {
+      setPickedLabel("coloring-file", fileInput.files);
+      lastBlob = null;
+      $("coloring-share").disabled = true;
+      try {
+        const { image } = await loadImage(fileInput);
+        sourceImg = image;
+        prepareGrayscale(image);
+        renderColoring();
+        $("coloring-export-png").disabled = false;
+        $("coloring-export-pdf").disabled = false;
+        status("coloring-status", "Coloring outline ready! Adjust threshold for finer or bolder lines.");
+      } catch (err) {
+        status("coloring-status", err.message || "Could not load photo.", true);
+      }
+    });
+
+    $("coloring-export-png").addEventListener("click", async () => {
+      try {
+        if (!sourceImg) throw new Error("Choose a photo first.");
+        renderColoring();
+        const blob = await canvasBlob($("coloring-canvas"), "image/png");
+        lastBlob = blob;
+        lastName = "trimdock-coloring-page.png";
+        $("coloring-share").disabled = false;
+        await download(blob, lastName);
+        status("coloring-status", `Coloring PNG saved (${bytes(blob.size)}).`);
+      } catch (err) {
+        status("coloring-status", err.message || "Could not export PNG.", true);
+      }
+    });
+
+    $("coloring-export-pdf").addEventListener("click", async () => {
+      try {
+        if (!sourceImg) throw new Error("Choose a photo first.");
+        renderColoring();
+        const c = $("coloring-canvas");
+        const landscape = c.width > c.height;
+        const pdfBlob = buildJpegPdfBlob([{
+          canvas: c,
+          pageWidthPt: landscape ? 841.89 : 595.28,
+          pageHeightPt: landscape ? 595.28 : 841.89
+        }]);
+        lastBlob = pdfBlob;
+        lastName = "trimdock-coloring-page.pdf";
+        $("coloring-share").disabled = false;
+        await download(pdfBlob, lastName);
+        status("coloring-status", `Printable PDF saved (${bytes(pdfBlob.size)}).`);
+      } catch (err) {
+        status("coloring-status", err.message || "Could not export PDF.", true);
+      }
+    });
+
+    $("coloring-share").addEventListener("click", async () => {
+      if (!lastBlob) return;
+      $("coloring-share").disabled = true;
+      try {
+        await shareExportBlob(lastBlob, lastName, "Printable Coloring Page");
+      } finally {
+        $("coloring-share").disabled = !lastBlob;
+      }
+    });
+  })();
+
+  // 21. Instagram Carousel Seamless Splitter
+  (() => {
+    const fileInput = $("carousel-file");
+    if (!fileInput) return;
+    let sourceImg = null;
+    let sliceBlobs = [];
+
+    async function generateSlices() {
+      if (!sourceImg) return;
+      const count = Number($("carousel-count").value || 3);
+      const isPortrait = $("carousel-aspect").value === "4:5";
+      const sliceW = 1080;
+      const sliceH = isPortrait ? 1350 : 1080;
+      const totalW = sliceW * count;
+
+      const srcW = sourceImg.naturalWidth;
+      const srcH = sourceImg.naturalHeight;
+      const targetRatio = totalW / sliceH;
+      const srcRatio = srcW / srcH;
+
+      let cropW = srcW;
+      let cropH = srcH;
+      let cropX = 0;
+      let cropY = 0;
+      if (srcRatio > targetRatio) {
+        cropW = srcH * targetRatio;
+        cropX = (srcW - cropW) / 2;
+      } else {
+        cropH = srcW / targetRatio;
+        cropY = (srcH - cropH) / 2;
+      }
+
+      // Live preview canvas with slice guides
+      const prev = $("carousel-preview-canvas");
+      const prevW = Math.min(900, totalW);
+      const prevH = Math.round((prevW / totalW) * sliceH);
+      prev.width = prevW;
+      prev.height = prevH;
+      const pctx = prev.getContext("2d");
+      pctx.drawImage(sourceImg, cropX, cropY, cropW, cropH, 0, 0, prevW, prevH);
+      pctx.strokeStyle = "#a577ff";
+      pctx.lineWidth = 2;
+      pctx.setLineDash([6, 4]);
+      for (let i = 1; i < count; i += 1) {
+        const x = Math.round((prevW / count) * i);
+        pctx.beginPath();
+        pctx.moveTo(x, 0);
+        pctx.lineTo(x, prevH);
+        pctx.stroke();
+      }
+      pctx.setLineDash([]);
+      prev.hidden = false;
+
+      // Render individual slices
+      sliceBlobs = [];
+      const container = $("carousel-slices");
+      container.innerHTML = "";
+      const sliceCanvas = document.createElement("canvas");
+      sliceCanvas.width = sliceW;
+      sliceCanvas.height = sliceH;
+      const sctx = sliceCanvas.getContext("2d");
+
+      for (let i = 0; i < count; i += 1) {
+        const sx = cropX + (cropW / count) * i;
+        const sw = cropW / count;
+        sctx.clearRect(0, 0, sliceW, sliceH);
+        sctx.drawImage(sourceImg, sx, cropY, sw, cropH, 0, 0, sliceW, sliceH);
+        const blob = await canvasBlob(sliceCanvas, "image/jpeg", 0.94);
+        const filename = `carousel-slice-${i + 1}-of-${count}.jpg`;
+        sliceBlobs.push({ filename, blob });
+
+        const card = document.createElement("div");
+        card.className = "carousel-slice-card";
+        const thumb = document.createElement("img");
+        thumb.src = createObjectUrl(blob);
+        thumb.alt = `Slice ${i + 1}`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tool-secondary";
+        btn.textContent = `Save #${i + 1}`;
+        btn.addEventListener("click", () => download(blob, filename));
+        card.append(thumb, btn);
+        container.append(card);
+      }
+      container.hidden = false;
+      $("carousel-zip").disabled = false;
+      status("carousel-status", `${count} seamless ${sliceW}×${sliceH} slices ready! Save individually or as ZIP.`);
+    }
+
+    $("carousel-count").addEventListener("change", generateSlices);
+    $("carousel-aspect").addEventListener("change", generateSlices);
+
+    fileInput.addEventListener("change", async () => {
+      setPickedLabel("carousel-file", fileInput.files);
+      try {
+        const { image } = await loadImage(fileInput);
+        sourceImg = image;
+        await generateSlices();
+      } catch (err) {
+        status("carousel-status", err.message || "Could not load photo.", true);
+      }
+    });
+
+    $("carousel-zip").addEventListener("click", async () => {
+      if (!sliceBlobs.length) return;
+      $("carousel-zip").disabled = true;
+      try {
+        status("carousel-status", "Building ZIP archive offline…");
+        const zipBlob = await buildOfflineZipBlob(sliceBlobs);
+        await download(zipBlob, `instagram-carousel-${sliceBlobs.length}x.zip`);
+        status("carousel-status", `ZIP downloaded (${sliceBlobs.length} slices, ${bytes(zipBlob.size)}).`);
+      } catch (err) {
+        status("carousel-status", err.message || "Could not create ZIP.", true);
+      } finally {
+        $("carousel-zip").disabled = false;
+      }
+    });
+  })();
+
+  // 22. Video Contact Sheet / Thumbnail Grid
+  (() => {
+    const fileInput = $("contactsheet-file");
+    const video = $("contactsheet-video");
+    if (!fileInput || !video) return;
+    let videoReady = false;
+    let lastBlob = null;
+
+    function formatTs(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function seekTo(timeSec) {
+      return new Promise((resolve) => {
+        const onSeeked = () => {
+          video.removeEventListener("seeked", onSeeked);
+          resolve();
+        };
+        video.addEventListener("seeked", onSeeked);
+        video.currentTime = timeSec;
+      });
+    }
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      setPickedLabel("contactsheet-file", fileInput.files);
+      lastBlob = null;
+      videoReady = false;
+      $("contactsheet-generate").disabled = true;
+      $("contactsheet-download").disabled = true;
+      $("contactsheet-share").disabled = true;
+      if (!file) return;
+      if (file.size > MAX_VIDEO_BYTES) {
+        status("contactsheet-status", `Video exceeds ${Math.round(MAX_VIDEO_BYTES / (1024 * 1024))} MB limit.`, true);
+        return;
+      }
+      video.src = createObjectUrl(file);
+      video.onloadedmetadata = () => {
+        videoReady = true;
+        $("contactsheet-generate").disabled = false;
+        status("contactsheet-status", `Loaded ${video.videoWidth}×${video.videoHeight} (${formatTs(video.duration)}). Tap Generate Contact Sheet.`);
+      };
+      video.onerror = () => status("contactsheet-status", "Could not decode this video.", true);
+    });
+
+    $("contactsheet-generate").addEventListener("click", async () => {
+      if (!videoReady || !video.duration) return;
+      $("contactsheet-generate").disabled = true;
+      try {
+        const cols = Number($("contactsheet-grid").value || 3);
+        const total = cols * cols;
+        const showTs = $("contactsheet-timestamps").checked;
+        const cellW = 480;
+        const cellH = Math.max(180, Math.round(cellW * (video.videoHeight / Math.max(1, video.videoWidth))));
+        const pad = 12;
+        const canvas = $("contactsheet-canvas");
+        canvas.width = cols * cellW + (cols + 1) * pad;
+        canvas.height = cols * cellH + (cols + 1) * pad;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#0b0b12";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        for (let i = 0; i < total; i += 1) {
+          const t = ((i + 0.5) / total) * video.duration;
+          status("contactsheet-status", `Capturing frame ${i + 1} of ${total}…`);
+          await seekTo(t);
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const x = pad + col * (cellW + pad);
+          const y = pad + row * (cellH + pad);
+          ctx.drawImage(video, x, y, cellW, cellH);
+
+          if (showTs) {
+            const label = formatTs(t);
+            ctx.font = "bold 18px system-ui, sans-serif";
+            const tw = ctx.measureText(label).width;
+            const bw = tw + 14;
+            const bh = 26;
+            const bx = x + cellW - bw - 8;
+            const by = y + cellH - bh - 8;
+            ctx.fillStyle = "rgba(10, 10, 16, 0.78)";
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(label, bx + 7, by + 19);
+          }
+        }
+
+        canvas.hidden = false;
+        lastBlob = await canvasBlob(canvas, "image/png");
+        $("contactsheet-download").disabled = false;
+        $("contactsheet-share").disabled = false;
+        status("contactsheet-status", `${cols}×${cols} contact sheet ready (${canvas.width}×${canvas.height} px, ${bytes(lastBlob.size)}).`);
+      } catch (err) {
+        status("contactsheet-status", err.message || "Could not generate contact sheet.", true);
+      } finally {
+        $("contactsheet-generate").disabled = false;
+      }
+    });
+
+    $("contactsheet-download").addEventListener("click", async () => {
+      if (!lastBlob) return;
+      await download(lastBlob, "trimdock-contact-sheet.png");
+      status("contactsheet-status", `Saved trimdock-contact-sheet.png (${bytes(lastBlob.size)}).`);
+    });
+
+    $("contactsheet-share").addEventListener("click", async () => {
+      if (!lastBlob) return;
+      $("contactsheet-share").disabled = true;
+      try {
+        await shareExportBlob(lastBlob, "trimdock-contact-sheet.png", "Video Contact Sheet");
+      } finally {
+        $("contactsheet-share").disabled = !lastBlob;
+      }
+    });
   })();
 
   window.addEventListener("beforeunload", () => {

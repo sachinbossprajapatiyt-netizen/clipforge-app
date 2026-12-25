@@ -751,6 +751,60 @@
       font-size: 11px;
       word-break: break-all;
     }
+    .qr-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .qr-tab {
+      min-height: 32px;
+      padding: 5px 11px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--surface-raised);
+      color: #d6d3e6;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .qr-tab:hover { border-color: var(--accent); }
+    .qr-tab.active {
+      background: rgba(165, 119, 255, .2);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .qr-static-note {
+      margin: 10px 0 0;
+      font-size: 12px;
+      color: var(--mint);
+      font-weight: 600;
+    }
+    .carousel-slices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .carousel-slice-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface-raised);
+    }
+    .carousel-slice-card img {
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      display: block;
+    }
+    .carousel-slice-card button {
+      min-height: 32px;
+      font-size: 12px;
+    }
 
     /* Before / After live comparison slider */
     .compare-wrap {
@@ -1344,6 +1398,11 @@
           <strong>Short Video to GIF</strong>
           <small>Create a lightweight animated GIF from 2–5 seconds.</small>
         </button>
+        <button class="tool-launch" type="button" data-tool="contactsheet">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></span>
+          <strong>Video Contact Sheet <span class="pro-badge">NEW</span></strong>
+          <small>3×3 or 4×4 evenly spaced frames with timestamps on 1 PNG grid.</small>
+        </button>
       </div>
     </section>
 
@@ -1400,6 +1459,21 @@
           <strong>ID Card Front + Back to PDF <span class="pro-badge">NEW</span></strong>
           <small>Place front &amp; back on 1 centered A4 print PDF with optional B&amp;W mode.</small>
         </button>
+        <button class="tool-launch" type="button" data-tool="darkslides">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M12 18v3"/><path d="M8 21h8"/><path d="M7 9h10"/><path d="M7 13h6"/></svg></span>
+          <strong>Dark Slides → Light Print PDF <span class="pro-badge">NEW</span></strong>
+          <small>Invert dark PDF slides or notes to crisp ink-saver white pages.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="coloring">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/></svg></span>
+          <strong>Photo → Coloring Page <span class="pro-badge">NEW</span></strong>
+          <small>Sobel edge-detection turns any photo into a printable B&amp;W outline.</small>
+        </button>
+        <button class="tool-launch" type="button" data-tool="carousel">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="6" height="14" rx="1"/><rect x="9" y="5" width="6" height="14" rx="1"/><rect x="16" y="5" width="6" height="14" rx="1"/></svg></span>
+          <strong>Instagram Carousel Splitter <span class="pro-badge">NEW</span></strong>
+          <small>Slice a wide photo into 2, 3, or 4 seamless swipeable panels + ZIP.</small>
+        </button>
       </div>
     </section>
 
@@ -1421,7 +1495,7 @@
           <button class="tool-launch" type="button" data-tool="qr">
             <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v3"/><path d="M14 20h6"/><path d="M20 20h1"/></svg></span>
             <strong>QR Code Maker <span class="pro-badge">OFFLINE</span></strong>
-            <small>Generate crisp PNG QR codes for URLs, UPI IDs, WhatsApp or text.</small>
+            <small>Static QR codes for URLs, Video Links, Wi-Fi, vCard, UPI &amp; WhatsApp.</small>
           </button>
         </div>
       </section>
@@ -2050,6 +2124,127 @@
         <canvas id="idcard-canvas" hidden></canvas>
       </section>
 
+      <!-- 19. Dark Slides -> Ink-Saver Light Print PDF -->
+      <section class="card tool-panel" id="panel-darkslides" data-title="Dark Slides to Light Print PDF" hidden>
+        <h2>Dark Slides &rarr; Ink-Saver Light Print PDF <span class="pro-badge">NEW</span></h2>
+        <p>Turn dark-background lecture slides, PDFs, or screenshots into clean white-background pages with dark text for cheap, crisp printing.</p>
+        <label class="upload-drop" for="darkslides-file" data-drop-for="darkslides-file">
+          <input id="darkslides-file" type="file" accept="application/pdf,image/*" multiple>
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+          <p class="drop-title">Drop dark PDF slides or images, or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">PDF</span><span class="file-type">PNG</span><span class="file-type">JPG</span><span class="file-type">MULTI</span></span>
+          <p class="upload-picked" id="darkslides-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label class="checkbox-row"><input id="darkslides-grayscale" type="checkbox" checked> Grayscale (save color ink)</label>
+          <label>Contrast boost: <strong id="darkslides-contrast-val">130%</strong>
+            <input id="darkslides-contrast" type="range" min="100" max="220" step="5" value="130">
+          </label>
+        </div>
+        <div class="tool-actions" id="darkslides-page-bar" hidden>
+          <button class="tool-secondary" id="darkslides-prev" type="button">&larr; Prev</button>
+          <span id="darkslides-page-label" style="font-size:13px;font-weight:600;color:var(--muted);">Page 1 of 1</span>
+          <button class="tool-secondary" id="darkslides-next" type="button">Next &rarr;</button>
+        </div>
+        <div class="tool-actions">
+          <button class="primary-button" id="darkslides-export-pdf" type="button" disabled>Export Print PDF</button>
+          <button class="tool-secondary" id="darkslides-export-png" type="button" disabled>Export PNG</button>
+          <button class="tool-secondary share-action-btn" id="darkslides-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <canvas id="darkslides-canvas" hidden></canvas>
+        <p class="tool-status" id="darkslides-status" role="status"></p>
+      </section>
+
+      <!-- 20. Photo -> Printable Coloring Page -->
+      <section class="card tool-panel" id="panel-coloring" data-title="Photo to Printable Coloring Page" hidden>
+        <h2>Photo &rarr; Printable Coloring Page <span class="pro-badge">NEW</span></h2>
+        <p>Convert any photo into a clean black-and-white printable coloring outline using pure Canvas edge detection. Adjust the threshold for finer or bolder lines.</p>
+        <label class="upload-drop" for="coloring-file" data-drop-for="coloring-file">
+          <input id="coloring-file" type="file" accept="image/*">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop a photo here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span></span>
+          <p class="upload-picked" id="coloring-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label>Edge threshold: <strong id="coloring-thresh-val">38</strong>
+            <input id="coloring-thresh" type="range" min="10" max="120" step="2" value="38">
+          </label>
+          <label class="checkbox-row"><input id="coloring-soft" type="checkbox" checked> Smooth shading (soft pencil)</label>
+        </div>
+        <div class="tool-actions">
+          <button class="primary-button" id="coloring-export-png" type="button" disabled>Download PNG</button>
+          <button class="tool-secondary" id="coloring-export-pdf" type="button" disabled>Export Print PDF</button>
+          <button class="tool-secondary share-action-btn" id="coloring-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <canvas id="coloring-canvas" hidden></canvas>
+        <p class="tool-status" id="coloring-status" role="status"></p>
+      </section>
+
+      <!-- 21. Instagram Carousel Seamless Splitter -->
+      <section class="card tool-panel" id="panel-carousel" data-title="Instagram Carousel Splitter" hidden>
+        <h2>Instagram Carousel Seamless Splitter <span class="pro-badge">NEW</span></h2>
+        <p>Slice a wide photo or panorama into 2, 3, or 4 seamless swipeable panels for Instagram carousels. Download individually or as one ZIP.</p>
+        <label class="upload-drop" for="carousel-file" data-drop-for="carousel-file">
+          <input id="carousel-file" type="file" accept="image/*">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="6" height="14" rx="1"/><rect x="9" y="5" width="6" height="14" rx="1"/><rect x="16" y="5" width="6" height="14" rx="1"/></svg></span>
+          <p class="drop-title">Drop a wide photo here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">JPG</span><span class="file-type">PNG</span><span class="file-type">WEBP</span></span>
+          <p class="upload-picked" id="carousel-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label>Number of slices
+            <select id="carousel-count">
+              <option value="2">2 Slices</option>
+              <option value="3" selected>3 Slices</option>
+              <option value="4">4 Slices</option>
+            </select>
+          </label>
+          <label>Slide aspect ratio
+            <select id="carousel-aspect">
+              <option value="4:5" selected>4:5 Portrait (1080&times;1350)</option>
+              <option value="1:1">1:1 Square (1080&times;1080)</option>
+            </select>
+          </label>
+        </div>
+        <div class="tool-actions">
+          <button class="primary-button" id="carousel-zip" type="button" disabled>Download All (ZIP)</button>
+        </div>
+        <canvas id="carousel-preview-canvas" hidden></canvas>
+        <div class="carousel-slices" id="carousel-slices" hidden></div>
+        <p class="tool-status" id="carousel-status" role="status"></p>
+      </section>
+
+      <!-- 22. Video Contact Sheet / Thumbnail Grid -->
+      <section class="card tool-panel" id="panel-contactsheet" data-title="Video Contact Sheet" hidden>
+        <h2>Video Contact Sheet / Thumbnail Grid <span class="pro-badge">NEW</span></h2>
+        <p>Extract 9 (3&times;3) or 16 (4&times;4) evenly spaced frames from any video and combine them into one crisp PNG contact sheet with timestamps.</p>
+        <label class="upload-drop" for="contactsheet-file" data-drop-for="contactsheet-file">
+          <input id="contactsheet-file" type="file" accept="video/*">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></span>
+          <p class="drop-title">Drop a video here or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">MP4</span><span class="file-type">WEBM</span><span class="file-type">MOV</span></span>
+          <p class="upload-picked" id="contactsheet-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label>Grid layout
+            <select id="contactsheet-grid">
+              <option value="3" selected>3&times;3 (9 frames)</option>
+              <option value="4">4&times;4 (16 frames)</option>
+            </select>
+          </label>
+          <label class="checkbox-row"><input id="contactsheet-timestamps" type="checkbox" checked> Show timestamp labels</label>
+        </div>
+        <div class="tool-actions">
+          <button class="primary-button" id="contactsheet-generate" type="button" disabled>Generate Contact Sheet</button>
+          <button class="tool-secondary" id="contactsheet-download" type="button" disabled>Download PNG</button>
+          <button class="tool-secondary share-action-btn" id="contactsheet-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <video id="contactsheet-video" hidden muted playsinline></video>
+        <canvas id="contactsheet-canvas" hidden></canvas>
+        <p class="tool-status" id="contactsheet-status" role="status"></p>
+      </section>
+
       <!-- 13. AI Background Remover & Changer (Fixed Step Numbering, Hidden Conditional Fields, Color Picker, Compare Slider) -->
       <section class="card tool-panel" id="panel-background" data-title="Background Remover & Changer" hidden>
         <h2>Background Remover &amp; Changer <span class="ai-badge">AI</span></h2>
@@ -2108,12 +2303,23 @@
       <!-- 14. Offline QR Code Maker -->
       <section class="card tool-panel" id="panel-qr" data-title="QR Code Maker" hidden>
         <h2>QR Code Maker <span class="pro-badge">OFFLINE</span></h2>
-        <p>Create sharp, scannable QR codes locally on your device for website links, UPI payment IDs, WhatsApp numbers, or plain text. Zero servers, zero uploads.</p>
+        <p>Create sharp, scannable QR codes locally on your device for URLs, Video Links, Wi-Fi, Contact (vCard), UPI payments, WhatsApp, or plain text.</p>
+        <div class="qr-tabs" id="qr-tabs" role="tablist" aria-label="QR Code Modes">
+          <button type="button" class="qr-tab active" data-qr-mode="url">URL</button>
+          <button type="button" class="qr-tab" data-qr-mode="video">Video Link</button>
+          <button type="button" class="qr-tab" data-qr-mode="wifi">Wi-Fi</button>
+          <button type="button" class="qr-tab" data-qr-mode="vcard">Contact (vCard)</button>
+          <button type="button" class="qr-tab" data-qr-mode="upi">UPI Payment</button>
+          <button type="button" class="qr-tab" data-qr-mode="whatsapp">WhatsApp</button>
+          <button type="button" class="qr-tab" data-qr-mode="text">Text</button>
+        </div>
         <div class="tool-fields">
           <label>QR type
             <select id="qr-mode">
               <option value="url">URL / Website</option>
               <option value="video">Video Link (Drive / YouTube)</option>
+              <option value="wifi">Wi-Fi Auto-Connect</option>
+              <option value="vcard">Contact (vCard)</option>
               <option value="upi">UPI Payment ID</option>
               <option value="whatsapp">WhatsApp Number</option>
               <option value="text">Plain Text</option>
@@ -2135,6 +2341,24 @@
           </label>
         </div>
 
+        <div class="tool-fields" id="qr-wifi-field" hidden>
+          <label>Network Name (SSID)<input id="qr-wifi-ssid" type="text" maxlength="64" placeholder="MyHomeWiFi"></label>
+          <label>Password<input id="qr-wifi-pass" type="text" maxlength="64" placeholder="Wi-Fi password"></label>
+          <label>Encryption
+            <select id="qr-wifi-enc">
+              <option value="WPA" selected>WPA / WPA2 / WPA3</option>
+              <option value="WEP">WEP</option>
+              <option value="nopass">None (Open)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="tool-fields" id="qr-vcard-field" hidden>
+          <label>Full Name<input id="qr-vcard-name" type="text" maxlength="45" placeholder="Aarav Sharma"></label>
+          <label>Phone Number<input id="qr-vcard-phone" type="tel" maxlength="24" placeholder="+91 98765 43210"></label>
+          <label>Email (optional)<input id="qr-vcard-email" type="email" maxlength="55" placeholder="name@example.com"></label>
+        </div>
+
         <div class="tool-fields" id="qr-upi-field" hidden>
           <label>UPI ID (e.g. name@okaxis)<input id="qr-upi-id" type="text" maxlength="80" placeholder="name@upi"></label>
           <label>Payee name (optional)<input id="qr-upi-name" type="text" maxlength="50" placeholder="Your Name"></label>
@@ -2149,6 +2373,8 @@
         <label class="field" id="qr-text-field" hidden style="margin-top:12px;">Plain text (up to ~200 characters)
           <input id="qr-text" type="text" maxlength="210" placeholder="Enter note, Wi-Fi info, or contact text">
         </label>
+
+        <p class="qr-static-note">Static QR &mdash; works offline forever and never expires.</p>
 
         <div class="tool-actions">
           <button class="primary-button" id="qr-generate" type="button">Generate QR Code</button>
@@ -2286,6 +2512,10 @@
             <option value="True Blackout PDF / KYC Redactor">True Blackout PDF / KYC Redactor</option>
             <option value="Screenshot Beautifier">Screenshot Beautifier</option>
             <option value="ID Card Front + Back to PDF">ID Card Front + Back to PDF</option>
+            <option value="Dark Slides to Light Print PDF">Dark Slides &rarr; Light Print PDF</option>
+            <option value="Photo to Coloring Page">Photo &rarr; Coloring Page</option>
+            <option value="Instagram Carousel Splitter">Instagram Carousel Splitter</option>
+            <option value="Video Contact Sheet">Video Contact Sheet</option>
             <option value="QR Code Maker">QR Code Maker</option>
             <option value="TrimDock Assistant">TrimDock Assistant</option>
           </select>
