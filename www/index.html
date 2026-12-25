@@ -4,22 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#11111b">
-  <meta name="description" content="TrimDock is a fast, private, offline-first toolkit with 13 Video, Photo, PDF &amp; QR tools. No watermark, no login, works directly on your device.">
+  <meta name="description" content="TrimDock is a fast, private, offline-first toolkit with 24 Video, Photo, PDF &amp; QR tools. No watermark, no login, works directly on your device.">
   <meta name="keywords" content="TrimDock, offline video splitter, passport photo maker, PDF tools, QR code generator, image compressor, free Android utility app">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/index.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="TrimDock">
-  <meta property="og:title" content="TrimDock — 13 Free Offline Video, Photo, PDF &amp; QR Tools">
-  <meta property="og:description" content="TrimDock is a fast, private, offline-first toolkit with 13 Video, Photo, PDF &amp; QR tools. No watermark, no login, works directly on your device.">
+  <meta property="og:title" content="TrimDock — 24 Free Offline Video, Photo, PDF &amp; QR Tools">
+  <meta property="og:description" content="TrimDock is a fast, private, offline-first toolkit with 24 Video, Photo, PDF &amp; QR tools. No watermark, no login, works directly on your device.">
   <meta property="og:url" content="https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/index.html">
   <meta property="og:image" content="https://raw.githubusercontent.com/sachinbossprajapatiyt-netizen/clipforge-app/main/www/icon-512.png">
   <meta property="og:image:alt" content="TrimDock app icon">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="TrimDock — 13 Free Offline Video, Photo, PDF &amp; QR Tools">
-  <meta name="twitter:description" content="TrimDock is a fast, private, offline-first toolkit with 13 Video, Photo, PDF &amp; QR tools. No watermark, no login, works directly on your device.">
+  <meta name="twitter:title" content="TrimDock — 24 Free Offline Video, Photo, PDF &amp; QR Tools">
+  <meta name="twitter:description" content="TrimDock is a fast, private, offline-first toolkit with 24 Video, Photo, PDF &amp; QR tools. No watermark, no login, works directly on your device.">
   <meta name="twitter:image" content="https://raw.githubusercontent.com/sachinbossprajapatiyt-netizen/clipforge-app/main/www/icon-512.png">
-  <title>TrimDock — 13 Free Offline Video, Photo, PDF &amp; QR Tools</title>
+  <title>TrimDock — 24 Free Offline Video, Photo, PDF &amp; QR Tools</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -34,7 +34,7 @@
           "@type": "SoftwareApplication",
           "name": "TrimDock",
           "url": "https://sachinbossprajapatiyt-netizen.github.io/clipforge-app/www/index.html",
-          "description": "TrimDock is a fast, private, offline-first toolkit with 13 free Video, Photo, PDF & QR tools. No watermark, no login, works directly on your device.",
+          "description": "TrimDock is a fast, private, offline-first toolkit with 24 free Video, Photo, PDF & QR tools. No watermark, no login, works directly on your device.",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Android, Web",
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
@@ -331,8 +331,9 @@
       width: auto;
       min-width: 0;
       padding: 0 4px 0 12px;
-      border: 0;
-      outline: 0;
+      border: none;
+      outline: none;
+      box-shadow: none;
       background: transparent;
       color: var(--text);
       font-size: 13px;
@@ -467,7 +468,7 @@
     .privacy-note { margin: 16px auto 0; color: #828192; font-size: 11px; text-align: center; }
     .privacy-note a { color: #b7a0dd; text-decoration: none; }
     .privacy-note a:hover { text-decoration: underline; }
-    .site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 18px; padding: 22px 0 26px; padding-bottom: max(20px, env(safe-area-inset-bottom)); color: #858496; font-size: 12px; }
+    .site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 18px; padding: 22px 132px 84px 0; padding-bottom: max(84px, env(safe-area-inset-bottom)); color: #858496; font-size: 12px; }
     .footer-links { display: flex; flex-wrap: wrap; gap: 14px; }
     .footer-links a { color: #b7a0dd; text-decoration: none; }
     .footer-links a:hover { text-decoration: underline; }
@@ -478,6 +479,40 @@
     .tool-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
     .tool-group-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
     .tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+    @media (min-width: 761px) {
+      .tool-grid > .tool-launch:last-child:nth-child(3n + 1) {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+        align-items: center;
+        column-gap: 14px;
+        row-gap: 3px;
+        min-height: 0;
+        padding: 16px 20px;
+      }
+      .tool-grid > .tool-launch:last-child:nth-child(3n + 1) .tool-icon {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        margin-bottom: 0;
+      }
+      .tool-grid > .tool-launch:last-child:nth-child(3n + 1) strong {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .tool-grid > .tool-launch:last-child:nth-child(3n + 1) small {
+        grid-column: 2;
+        grid-row: 2;
+        margin-top: 0;
+      }
+      .tool-grid > .tool-launch:last-child:nth-child(3n + 1) .offline-pill {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+        margin-top: 0;
+        justify-self: end;
+        white-space: nowrap;
+      }
+    }
     .tool-launch {
       min-width: 0;
       min-height: 124px;
@@ -565,6 +600,13 @@
       outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(165, 119, 255, .2), 0 8px 20px rgba(0, 0, 0, .28);
+    }
+    .tool-panel .custom-input-wrap input,
+    .tool-panel .custom-input-wrap input:focus {
+      border: none;
+      outline: none;
+      box-shadow: none;
+      background: transparent;
     }
 
     /* Fix stretched color pickers */
@@ -946,7 +988,7 @@
       h1 { letter-spacing: -1.7px; }
       .how-steps { grid-template-columns: 1fr; }
       .info-section { padding: 16px; }
-      .site-footer { flex-direction: column; align-items: flex-start; }
+      .site-footer { flex-direction: column; align-items: flex-start; padding-right: 0; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
       .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .mobile-dock {
         position: fixed;
@@ -1130,19 +1172,19 @@
     .td-chat-fab {
       position: fixed;
       right: max(16px, env(safe-area-inset-right));
-      bottom: max(18px, env(safe-area-inset-bottom));
+      bottom: max(16px, env(safe-area-inset-bottom));
       z-index: 45;
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      height: 48px;
-      padding: 0 15px;
+      height: 44px;
+      padding: 0 14px;
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 999px;
       background: linear-gradient(135deg, #8b5cf6, #585cff);
       color: #ffffff;
       font: inherit;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 10px 28px rgba(88, 92, 255, 0.42);
@@ -1151,8 +1193,8 @@
     .td-chat-fab:active { transform: scale(0.95); }
     @media (max-width: 760px) {
       .td-chat-fab {
-        bottom: calc(82px + env(safe-area-inset-bottom));
-        right: 14px;
+        bottom: calc(80px + env(safe-area-inset-bottom));
+        right: 12px;
       }
     }
     .td-chat-sheet {

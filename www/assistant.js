@@ -13,6 +13,7 @@
   }
 
   async function shareTrimDockApp(onDone) {
+    const dict = typeof t === "function" ? t() : null;
     const shareData = {
       title: "TrimDock — Fast Offline Video, Photo, PDF & QR Toolkit",
       text: "Check out TrimDock: fast, 100% offline video splitter, photo KB compressor, PDF & QR tools!",
@@ -21,7 +22,7 @@
     try {
       if (navigator.share) {
         await navigator.share(shareData);
-        if (onDone) onDone("Thanks for sharing TrimDock!");
+        if (onDone) onDone(dict ? dict.shareThanks : "Thanks for sharing TrimDock!");
         return;
       }
     } catch (err) {
@@ -29,13 +30,13 @@
     }
     try {
       await navigator.clipboard.writeText(SHARE_URL);
-      if (onDone) onDone("TrimDock link copied! Share it with friends.");
+      if (onDone) onDone(dict ? dict.shareCopied : "TrimDock link copied! Share it with friends.");
     } catch (_e) {
       const inp = document.createElement("input");
       inp.value = SHARE_URL;
       document.body.append(inp);
       inp.select();
-      try { document.execCommand("copy"); if (onDone) onDone("TrimDock link copied!"); } catch (_e2) {
+      try { document.execCommand("copy"); if (onDone) onDone(dict ? dict.shareCopied : "TrimDock link copied!"); } catch (_e2) {
         if (onDone) onDone(SHARE_URL);
       }
       inp.remove();
@@ -97,7 +98,7 @@
     const tool = fbTool ? fbTool.value : "General App";
     const msg = (fbMessage && fbMessage.value.trim()) || "(No additional message)";
     const subject = `[TrimDock Feedback] ${stars} - ${type} - ${tool}`;
-    const body = `Rating: ${stars} (${selectedStars || 5}/5)\nType: ${type}\nTool: ${tool}\nApp: TrimDock v3.6.0\n\nMessage:\n${msg}`;
+    const body = `Rating: ${stars} (${selectedStars || 5}/5)\nType: ${type}\nTool: ${tool}\nApp: TrimDock v3.8.1\n\nMessage:\n${msg}`;
     return { subject, body };
   }
 
@@ -198,10 +199,21 @@
         : `Offline QR Code Maker khol ${g("raha hoon", "rahi hoon")} — URL, Video Link, UPI ya WhatsApp QR banao! 📱`,
       bg: () => `Background Remover abhi improve kiya ja raha hai — future update mein wapas aayega! 🛠️ Tab tak Photo Compressor, Cropper ya PDF tools use kar sakte ho. 😊`,
       feedback: () => `Kya app mein kuch changes chahiye? 😊 Main suggestion box khol ${g("raha hoon", "rahi hoon")} — idea sahi raha to jaldi add kiya jayega! 🚀`,
-      fallback: () => `Main aapki video split, photo KB compress, PDF merge, mute/trim ya Video QR banane mein madad kar sakta hoon! Neeche chips tap karo ya likho. 😊`,
-      openFolderBtn: "Open Folder & Select File",
-      shareBtn: "Share TrimDock",
-      feedbackBtn: "Send Feedback",
+      greeting: () => `Namaste bhai! 👋 Sab badhiya! Main yahin ${g("baitha hoon", "baithi hoon")} — aaj koi video/photo edit karna hai ya bas baat karni hai? 😊`,
+      confusion: () => `Koi baat nahi, aaram se step-by-step karte hain! 😊 Neeche 3 aasan options hain — kisi ek par tap karo:`,
+      thanks: () => `Shukriya! 😊 Agli baar kab aaoge? Main yahin ${g("milunga", "milungi")}!`,
+      identity: () => `Main TrimDock Assistant hoon — 100% offline helper! 🔒 Koi server nahi, zero upload — aapke phone par hi 24 Video, Photo, PDF aur QR tools chalata hoon.`,
+      whatsNew: () => `TrimDock ke newest offline tools:\n• Privacy/ID: EXIF Scrubber, PDF/KYC Redactor, Passport Grid, ID Card PDF\n• Docs: WhatsApp Chat PDF, Quick Invoice/Receipt, Notes PDF, Dark→Light PDF\n• Creators/Media: Batch Image Resizer, Screenshot Beautifier, Video Contact Sheet, Carousel Splitter, Coloring Page, Video/Wi-Fi/UPI QR\nNeeche tap karke turant kholo! ✨`,
+      allTools: () => `TrimDock mein total 24 offline tools hain:\n• Video (7): Splitter, Range Cut, Speed/Mute/Audio, Frame Grabber, Resize/Rotate, Video→GIF, Contact Sheet\n• Photo & PDF (16): KB Compressor, Converter, Cropper, Thumbnail/Watermark, Image→PDF, Passport Grid, EXIF Scrubber, KYC Redactor, Screenshot Beautifier, ID Card PDF, Dark→Light PDF, Coloring Page, Carousel Splitter, WhatsApp→PDF, Invoice/Receipt PDF, Handwriting Notes PDF\n• Utilities (1): Offline QR Maker (URL, Video, Wi-Fi, vCard, UPI)`,
+      fallback: () => `Main aapki video split, photo KB compress, PDF merge, mute/trim ya Video QR banane mein madad kar ${g("sakta hoon", "sakti hoon")}! Neeche chips tap karo ya likho. 😊`,
+      openFolderBtn: "Folder Kholo & File Chuno",
+      shareBtn: "TrimDock Share Karo",
+      feedbackBtn: "Feedback Bhejo",
+      shareThanks: "TrimDock share karne ke liye shukriya! 🙌",
+      shareCopied: "TrimDock link copy ho gaya! Friends ke saath share karo.",
+      chipCompress: "Photo 50 KB",
+      chipSplit: "Video Split 30s",
+      chipWhatsNew: "Naya kya hai?",
       closings: [
         () => "Agar aapko ye app achcha laga to apne friends ke saath bhi share kar sakte ho! 🙌",
         () => `Agli baar kab aaoge? 😊 Main yahin ${g("milunga", "milungi")}!`,
@@ -239,10 +251,21 @@
         : "Opening Offline QR Code Maker — URLs, Video Links, UPI, WhatsApp & text! 📱",
       bg: () => "Background Remover is currently being improved and will return in a future update! 🛠️ Meanwhile, try our Photo, Video, PDF & QR tools. 😊",
       feedback: () => "Want to suggest a change or report a bug? 😊 Opening the suggestion box — great ideas get added fast! 🚀",
+      greeting: () => "Hey there! 👋 Doing great — what would you like to edit or chat about today? 😊",
+      confusion: () => "No worries! Let's take it step by step. 😊 Pick one of these 3 clear options below:",
+      thanks: () => "You're welcome! 😊 When are you visiting next? I'll be right here!",
+      identity: () => "I'm TrimDock Assistant — a 100% offline helper! 🔒 No server, zero uploads — I run 24 Video, Photo, PDF & QR tools right on your device.",
+      whatsNew: () => "Here's what's new in TrimDock:\n• Privacy/ID: EXIF Scrubber, PDF/KYC Redactor, Passport Grid, ID Card PDF\n• Docs: WhatsApp Chat PDF, Quick Invoice/Receipt, Notes PDF, Dark→Light PDF\n• Creators/Media: Batch Image Resizer, Screenshot Beautifier, Video Contact Sheet, Carousel Splitter, Coloring Page, Video/Wi-Fi/UPI QR\nTap any chip below to open! ✨",
+      allTools: () => "TrimDock has 24 active offline tools:\n• Video (7): Splitter, Range Cut, Speed/Mute/Audio, Frame Grabber, Resize/Rotate, Video→GIF, Contact Sheet\n• Photo & PDF (16): KB Compressor, Converter, Cropper, Thumbnail/Watermark, Image→PDF, Passport Grid, EXIF Scrubber, KYC Redactor, Screenshot Beautifier, ID Card PDF, Dark→Light PDF, Coloring Page, Carousel Splitter, WhatsApp→PDF, Invoice/Receipt PDF, Handwriting Notes PDF\n• Utilities (1): Offline QR Maker (URL, Video, Wi-Fi, vCard, UPI)",
       fallback: () => "I can help you compress photos to KB, split/mute/trim videos, merge PDFs, or make Video QRs — all 100% offline! Tap a chip below. 😊",
       openFolderBtn: "Open Folder & Select File",
       shareBtn: "Share TrimDock",
       feedbackBtn: "Send Feedback",
+      shareThanks: "Thanks for sharing TrimDock! 🙌",
+      shareCopied: "TrimDock link copied! Share it with friends.",
+      chipCompress: "Photo 50 KB",
+      chipSplit: "Split Video 30s",
+      chipWhatsNew: "What's New",
       closings: [
         () => "If you liked TrimDock, feel free to share it with your friends! 🙌",
         () => "When are you visiting next? 😊 I'll be right here!",
@@ -280,10 +303,21 @@
         : `ऑफलाइन QR Code Maker खोल ${g("रहा हूँ", "रही हूँ")}! 📱`,
       bg: () => "Background Remover को अभी और बेहतर बनाया जा रहा है — यह आने वाले अपडेट में वापस आएगा! 🛠️",
       feedback: () => `क्या ऐप में कुछ बदलाव चाहिए? 😊 मैं सुझाव बॉक्स खोल ${g("रहा हूँ", "रही हूँ")} — अच्छा आइडिया जल्द जोड़ा जाएगा! 🚀`,
-      fallback: () => "मैं फोटो KB कंप्रेस, वीडियो स्प्लिट/म्यूट, PDF मर्ज या Video QR बनाने में मदद कर सकता हूँ! नीचे दिए चिप्स दबाएं। 😊",
-      openFolderBtn: "Open Folder & Select File",
-      shareBtn: "Share TrimDock",
-      feedbackBtn: "Send Feedback",
+      greeting: () => `नमस्ते! 👋 सब बढ़िया है — बताइए आज कौन-सा वीडियो या फोटो एडिट करना है? 😊`,
+      confusion: () => "कोई बात नहीं, आइए आसान तरीके से शुरू करें! 😊 नीचे दिए 3 विकल्पों में से कोई एक चुनें:",
+      thanks: () => `धन्यवाद! 😊 अगली बार कब आओगे? मैं यहीं ${g("मिलूँगा", "मिलूँगी")}!`,
+      identity: () => "मैं TrimDock Assistant हूँ — 100% ऑफलाइन हेल्पर! 🔒 कोई सर्वर नहीं, ज़ीरो अपलोड — आपके फोन पर ही 24 Video, Photo, PDF और QR टूल्स चलाता हूँ।",
+      whatsNew: () => "TrimDock के नए ऑफलाइन टूल्स:\n• प्राइवेसी/ID: EXIF Scrubber, PDF/KYC Redactor, Passport Grid, ID Card PDF\n• डॉक्स: WhatsApp Chat PDF, Quick Invoice/Receipt, Notes PDF, Dark→Light PDF\n• क्रिएटर्स/मीडिया: Batch Image Resizer, Screenshot Beautifier, Video Contact Sheet, Carousel Splitter, Coloring Page, Video/Wi-Fi/UPI QR\nतुरंत खोलने के लिए नीचे टैप करें! ✨",
+      allTools: () => "TrimDock में कुल 24 ऑफलाइन टूल्स हैं:\n• Video (7): Splitter, Range Cut, Speed/Mute/Audio, Frame Grabber, Resize/Rotate, Video→GIF, Contact Sheet\n• Photo & PDF (16): KB Compressor, Converter, Cropper, Thumbnail/Watermark, Image→PDF, Passport Grid, EXIF Scrubber, KYC Redactor, Screenshot Beautifier, ID Card PDF, Dark→Light PDF, Coloring Page, Carousel Splitter, WhatsApp→PDF, Invoice/Receipt PDF, Handwriting Notes PDF\n• Utilities (1): Offline QR Maker",
+      fallback: () => `मैं आपकी फोटो KB कंप्रेस, वीडियो स्प्लिट/म्यूट, PDF मर्ज या Video QR बनाने में मदद कर ${g("सकता हूँ", "सकती हूँ")}! नीचे दिए चिप्स दबाएं। 😊`,
+      openFolderBtn: "फोल्डर खोलें व फाइल चुनें",
+      shareBtn: "TrimDock शेयर करें",
+      feedbackBtn: "फीडबैक भेजें",
+      shareThanks: "TrimDock शेयर करने के लिए धन्यवाद! 🙌",
+      shareCopied: "TrimDock लिंक कॉपी हो गया! दोस्तों के साथ शेयर करें।",
+      chipCompress: "फोटो 50 KB",
+      chipSplit: "वीडियो 30s स्प्लिट",
+      chipWhatsNew: "नया क्या है?",
       closings: [
         () => "अगर आपको यह ऐप पसंद आया तो अपने दोस्तों के साथ ज़रूर शेयर करें! 🙌",
         () => `अगली बार कब आओगे? 😊 मैं यहीं ${g("मिलूँगा", "मिलूँगी")}!`,
@@ -321,10 +355,21 @@
         : "ऑफलाइन QR Code Maker उघडत आहे! 📱",
       bg: () => "Background Remover सध्या सुधारला जात आहे — पुढील अपडेटमध्ये नक्की येईल! 🛠️",
       feedback: () => "अॅपमध्ये काही बदल हवे आहेत का? 😊 मी सजेशन बॉक्स उघडत आहे — चांगली कल्पना नक्की जोडली जाईल! 🚀",
-      fallback: () => "मी फोटो KB कंप्रेस, व्हिडिओ स्प्लिट/म्यूट, PDF मर्ज किंवा Video QR बनवण्यात मदत करू शकतो! खालील चिप्स वापरा. 😊",
-      openFolderBtn: "Open Folder & Select File",
-      shareBtn: "Share TrimDock",
-      feedbackBtn: "Send Feedback",
+      greeting: () => "नमस्कार! 👋 सर्व मजेत ना? आज कोणता व्हिडिओ किंवा फोटो एडिट करायचा आहे? 😊",
+      confusion: () => "काही हरकत नाही, आपण सोप्या पद्धतीने सुरुवात करूया! 😊 खालील ३ पर्यायांपैकी एक निवडा:",
+      thanks: () => "धन्यवाद! 😊 पुन्हा कधी येणार? मी इथेच असेन!",
+      identity: () => "मी TrimDock Assistant आहे — 100% ऑफलाइन मदतनीस! 🔒 कोणताही सर्व्हर नाही, झिरो अपलोड — तुमच्या फोनवरच २४ Video, Photo, PDF आणि QR टूल्स चालवतो.",
+      whatsNew: () => "TrimDock मधील नवीन ऑफलाइन टूल्स:\n• प्रायव्हसी/ID: EXIF Scrubber, PDF/KYC Redactor, Passport Grid, ID Card PDF\n• डॉक्स: WhatsApp Chat PDF, Quick Invoice/Receipt, Notes PDF, Dark→Light PDF\n• क्रिएटर्स/मीडिया: Batch Image Resizer, Screenshot Beautifier, Video Contact Sheet, Carousel Splitter, Coloring Page, Video/Wi-Fi/UPI QR\nलगेच उघडण्यासाठी खाली टॅप करा! ✨",
+      allTools: () => "TrimDock मध्ये एकूण 24 ऑफलाइन टूल्स आहेत:\n• Video (7): Splitter, Range Cut, Speed/Mute/Audio, Frame Grabber, Resize/Rotate, Video→GIF, Contact Sheet\n• Photo & PDF (16): KB Compressor, Converter, Cropper, Thumbnail/Watermark, Image→PDF, Passport Grid, EXIF Scrubber, KYC Redactor, Screenshot Beautifier, ID Card PDF, Dark→Light PDF, Coloring Page, Carousel Splitter, WhatsApp→PDF, Invoice/Receipt PDF, Handwriting Notes PDF\n• Utilities (1): Offline QR Maker",
+      fallback: () => "मी तुम्हाला फोटो KB कंप्रेस, व्हिडिओ स्प्लिट/म्यूट, PDF मर्ज किंवा Video QR बनवण्यात मदत करू शकतो! खालील चिप्स वापरा. 😊",
+      openFolderBtn: "फोल्डर उघडा आणि फाइल निवडा",
+      shareBtn: "TrimDock शेअर करा",
+      feedbackBtn: "फीडबॅक पाठवा",
+      shareThanks: "TrimDock शेअर केल्याबद्दल धन्यवाद! 🙌",
+      shareCopied: "TrimDock लिंक कॉपी झाली! मित्रांसोबत शेअर करा.",
+      chipCompress: "फोटो 50 KB",
+      chipSplit: "व्हिडिओ 30s स्प्लिट",
+      chipWhatsNew: "नवीन काय आहे?",
       closings: [
         () => "जर तुम्हाला हे अॅप आवडले असेल तर मित्रांसोबत नक्की शेअर करा! 🙌",
         () => "पुन्हा कधी येणार? 😊 मी इथेच असेन!",
@@ -362,10 +407,21 @@
         : "¡Abriendo Generador de QR sin conexión! 📱",
       bg: () => "El Eliminador de Fondo está en mejora y volverá en una futura actualización. 🛠️ ¡Prueba nuestras otras herramientas!",
       feedback: () => "¿Quieres sugerir una mejora o reportar un fallo? 😊 ¡Abriendo el buzón de sugerencias! 🚀",
-      fallback: () => "Puedo ayudarte a comprimir fotos a KB, dividir/silenciar videos, unir PDFs o crear QR de video — ¡100% offline! 😊",
-      openFolderBtn: "Open Folder & Select File",
-      shareBtn: "Share TrimDock",
-      feedbackBtn: "Send Feedback",
+      greeting: () => "¡Hola! 👋 ¿Todo bien? ¿Qué te gustaría editar o conversar hoy? 😊",
+      confusion: () => "¡No te preocupes! Vamos paso a paso. 😊 Elige una de estas 3 opciones:",
+      thanks: () => "¡Muchas gracias! 😊 ¿Cuándo vuelves? ¡Aquí estaré!",
+      identity: () => "Soy TrimDock Assistant — ¡un asistente 100% sin conexión! 🔒 Sin servidores ni subidas: ejecuto 24 herramientas de Video, Foto, PDF y QR en tu dispositivo.",
+      whatsNew: () => "Lo nuevo en TrimDock:\n• Privacidad/ID: EXIF Scrubber, Redactor PDF/KYC, Cuadrícula Carnet, ID Card PDF\n• Docs: WhatsApp Chat PDF, Factura/Recibo PDF, Notas PDF, Dark→Light PDF\n• Creadores/Media: Redimensionador por lotes, Embellecedor de capturas, Hoja de contactos de video, Divisor de carrusel, Página para colorear, QR Video/Wi-Fi/UPI\n¡Toca abajo para abrir! ✨",
+      allTools: () => "TrimDock tiene 24 herramientas offline activas:\n• Video (7): Divisor, Corte de rango, Velocidad/Silencio/Audio, Fotogramas, Redimensionar/Rotar, Video→GIF, Hoja de contactos\n• Foto y PDF (16): Compresor KB, Convertidor, Recortador, Miniaturas, Imagen→PDF, Foto Carnet, Limpiador EXIF, Redactor KYC, Capturas, ID Card PDF, Dark→Light PDF, Colorear, Carrusel, WhatsApp→PDF, Facturas PDF, Notas Manuscritas PDF\n• Utilidades (1): Creador QR Offline",
+      fallback: () => "Puedo ayudarte a comprimir fotos a KB, dividir/silenciar videos, unir PDFs o crear QR de video — ¡100% sin conexión! 😊",
+      openFolderBtn: "Abrir carpeta y elegir archivo",
+      shareBtn: "Compartir TrimDock",
+      feedbackBtn: "Enviar comentarios",
+      shareThanks: "¡Gracias por compartir TrimDock! 🙌",
+      shareCopied: "¡Enlace de TrimDock copiado! Compártelo con amigos.",
+      chipCompress: "Foto 50 KB",
+      chipSplit: "Dividir video 30s",
+      chipWhatsNew: "¿Qué hay de nuevo?",
       closings: [
         () => "Si te gustó TrimDock, ¡compártelo con tus amigos! 🙌",
         () => "¿Cuándo vuelves? 😊 ¡Aquí estaré!",
@@ -504,8 +560,28 @@
       return;
     }
 
-    // 2. Feedback / Suggestion
-    if (/(suggest|review|feedback|bug|problem|change|rate|star|idea|feature)/i.test(low)) {
+    // 2. What's New / Latest Features (checked BEFORE feedback so "new feature" / "future" never opens modal)
+    if (/(what'?s\s*new|new\s*feature|naya\s*kya|future|latest|update|naya\s*tool|new\s*tool|naye\s*feature|नया\s*क्या|नए\s*फीचर|नवीन\s*काय|novedades|lo\s*nuevo)/i.test(low)) {
+      addMessage("bot", dict.whatsNew(), {
+        actions: [
+          { label: "EXIF Scrubber", primary: true, onClick: () => openToolById("exif") },
+          { label: "WhatsApp PDF", onClick: () => openToolById("whatsapp") },
+          { label: "Invoice PDF", onClick: () => openToolById("invoice") },
+          { label: "Contact Sheet", onClick: () => openToolById("contactsheet") },
+          { label: "Beautifier", onClick: () => openToolById("beautify") }
+        ]
+      });
+      return;
+    }
+
+    // 2a. All Tools list (exact verified 24 active tools)
+    if (/(all\s*tools|kya\s*kya\s*tools|tool\s*list|sabhi\s*tools|kitne\s*tools|list\s*tools|सभी\s*टूल|कितने\s*टूल|सर्व\s*टूल्स|todos\s*los\s*tools|lista\s*de\s*herramientas)/i.test(low)) {
+      addMessage("bot", dict.allTools());
+      return;
+    }
+
+    // 2b. Feedback / Suggestion (strict explicit intent words only)
+    if (/(\b(feedback|suggest|suggestion|sujhav|review|rate|bug|report|problem|issue|complain)\b|change\s+app)/i.test(low)) {
       addMessage("bot", dict.feedback());
       openFeedbackModal("General App");
       maybeShowClosing();
@@ -681,7 +757,34 @@
       return;
     }
 
-    // 9. Fallback
+    // 9. Natural Casual Chat Intents (Identity, Confusion, Thanks/Bye, Greeting)
+    if (/(who\s+are\s+you|kaun\s+ho|kya\s+kar\s+sakt|what\s+can\s+you\s+do|tum\s+kaun|aap\s+kaun|कौन\s*हो|क्या\s*कर\s*सकते|कोण\s*आहेस|quien\s+eres|qué\s+puedes\s+hacer)/i.test(low)) {
+      addMessage("bot", dict.identity());
+      return;
+    }
+
+    if (/(samajh\s*nahi|confused|kya\s*bol|repeat|\bhelp\b|madad|samjha|समझ\s*नहीं|मदद|समजत\s*नाही|ayuda|no\s+entiendo)/i.test(low)) {
+      addMessage("bot", dict.confusion(), {
+        actions: [
+          { label: dict.chipCompress, primary: true, onClick: () => handleUserQuery("Photo 50 KB", true) },
+          { label: dict.chipSplit, onClick: () => handleUserQuery("Split video 30s", true) },
+          { label: dict.chipWhatsNew, onClick: () => handleUserQuery("What's new", false) }
+        ]
+      });
+      return;
+    }
+
+    if (/(\bthanks\b|thank\s*you|\bthx\b|\bty\b|shukriya|dhanyavad|\bbye\b|good\s*night|\btata\b|alvida|शुक्रिया|धन्यवाद|gracias|adiós|adios)/i.test(low)) {
+      addMessage("bot", dict.thanks());
+      return;
+    }
+
+    if (/(\bhi\b|\bhello\b|\bhey\b|namaste|namaskar|kaise\s*ho|kya\s*haal|\bbro\b|\bbhai\b|\bhola\b|नमस्ते|नमस्कार|कैसे\s*हो)/i.test(low)) {
+      addMessage("bot", dict.greeting());
+      return;
+    }
+
+    // 10. Fallback
     addMessage("bot", dict.fallback());
   }
 
