@@ -1221,14 +1221,20 @@
       compressShareBtn.hidden = true;
       compressShareBtn.disabled = true;
     }
-    status("compress-status", files && files.length > 1 ? `${files.length} photos ready for batch compression (ZIP).` : (files && files.length ? "Photo ready. Click Compress & download." : ""));
+    const maxW = Number($("compress-max-width") ? $("compress-max-width").value : 0) || 0;
+    const maxMsg = maxW > 0 ? ` (max ${maxW}px)` : "";
+    status("compress-status", files && files.length > 1 ? `${Math.min(files.length, 30)} photos ready for batch compression${maxMsg} (ZIP).` : (files && files.length ? "Photo ready. Click Compress & download." : ""));
   });
 
-  async function compressOneFile(file, quality, mimeType, targetKb) {
+  async function compressOneFile(file, quality, mimeType, targetKb, maxWidth = 0) {
     const { image } = await loadImageFile(file);
     const canvas = $("compress-canvas");
     let w = image.naturalWidth;
     let h = image.naturalHeight;
+    if (maxWidth > 0 && w > maxWidth) {
+      h = Math.max(1, Math.round(h * (maxWidth / w)));
+      w = maxWidth;
+    }
     const drawToCanvas = (cw, ch) => {
       canvas.width = Math.max(1, Math.round(cw));
       canvas.height = Math.max(1, Math.round(ch));
@@ -1328,13 +1334,14 @@
     try {
       const quality = Number($("compress-quality").value) / 100;
       const mimeType = $("compress-format").value;
+      const maxWidth = Number($("compress-max-width") ? $("compress-max-width").value : 0) || 0;
       const rawTarget = Number($("compress-target").value);
       const targetKb = Number.isFinite(rawTarget) && rawTarget > 0 ? Math.min(2000, Math.max(5, Math.round(rawTarget))) : 0;
       if (targetKb > 0 && String(targetKb) !== $("compress-target").value) {
         $("compress-target").value = String(targetKb);
       }
       if (files.length === 1) {
-        const res = await compressOneFile(files[0], quality, mimeType, targetKb);
+        const res = await compressOneFile(files[0], quality, mimeType, targetKb, maxWidth);
         const afterUrl = createObjectUrl(res.blob);
         $("compress-before-img").src = res.originalUrl;
         $("compress-after-img").src = afterUrl;
@@ -1350,19 +1357,38 @@
         const targetMsg = targetKb ? ` · target ${targetKb} KB ${res.blob.size <= targetKb * 1024 ? "met ✓" : "(closest possible)"}` : "";
         status("compress-status", `Original: ${bytes(files[0].size)} → Compressed: ${bytes(res.blob.size)} (${res.usedQuality}% quality${targetMsg}).`);
       } else {
-        status("compress-status", "Loading ZIP support…");
-        await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", () => typeof window.JSZip === "function");
-        const zip = new window.JSZip();
-        let totalOrig = 0;
-        for (let i = 0; i < files.length; i += 1) {
-          totalOrig += files[i].size;
-          status("compress-status", `Compressing ${i + 1} of ${files.length}…`);
-          const res = await compressOneFile(files[i], quality, mimeType, targetKb);
-          zip.file(safeName(files[i], targetKb ? `${targetKb}kb` : "compressed", res.ext), res.blob);
-          revokeUrl(res.originalUrl);
+        const batchFiles = files.slice(0, 30);
+        const progWrap = $("compress-batch-progress-wrap");
+        const progBar = $("compress-batch-progress");
+        if (progWrap && progBar) {
+          progWrap.hidden = false;
+          progBar.max = batchFiles.length;
+          progBar.value = 0;
         }
-        await download(await zip.generateAsync({ type: "blob", compression: "STORE" }), "trimdock-compressed.zip", { tool: "Photo Compressor", origSize: totalOrig });
-        status("compress-status", `Compressed ${files.length} photos into trimdock-compressed.zip.`);
+        const entries = [];
+        let totalOrig = 0;
+        let totalComp = 0;
+        for (let i = 0; i < batchFiles.length; i += 1) {
+          totalOrig += batchFiles[i].size;
+          status("compress-status", `Processing ${i + 1}/${batchFiles.length}…`);
+          const res = await compressOneFile(batchFiles[i], quality, mimeType, targetKb, maxWidth);
+          totalComp += res.blob.size;
+          entries.push({ filename: safeName(batchFiles[i], targetKb ? `${targetKb}kb` : "compressed", res.ext), blob: res.blob });
+          revokeUrl(res.originalUrl);
+          if (progBar) progBar.value = i + 1;
+        }
+        const zipBlob = await buildOfflineZipBlob(entries);
+        lastCompressExport = { blob: zipBlob, filename: "trimdock-batch-compressed.zip" };
+        const compressShareBtn = $("compress-share");
+        if (compressShareBtn) {
+          compressShareBtn.hidden = false;
+          compressShareBtn.disabled = false;
+        }
+        await download(zipBlob, "trimdock-batch-compressed.zip", { tool: "Photo Compressor", origSize: totalOrig });
+        const savedBytes = Math.max(0, totalOrig - totalComp);
+        const savedPct = totalOrig > 0 ? Math.round((savedBytes / totalOrig) * 100) : 0;
+        const limitNote = files.length > 30 ? " (capped at 30)" : "";
+        status("compress-status", `Processed ${batchFiles.length} images${limitNote}: ${bytes(totalOrig)} → ${bytes(totalComp)} (Saved ${bytes(savedBytes)} / ${savedPct}%).`);
       }
     } catch (error) {
       status("compress-status", error.message || "Could not compress this image.", true);
@@ -4099,6 +4125,797 @@
         await shareExportBlob(lastBlob, "trimdock-contact-sheet.png", "Video Contact Sheet");
       } finally {
         $("contactsheet-share").disabled = !lastBlob;
+      }
+    });
+  })();
+
+  // Shared helper: wrap text into lines for Canvas
+  function wrapCanvasLines(ctx, text, maxWidth) {
+    const paragraphs = String(text || "").split(/\r?\n/);
+    const lines = [];
+    for (const para of paragraphs) {
+      if (!para.trim()) {
+        lines.push("");
+        continue;
+      }
+      const words = para.split(/\s+/);
+      let line = "";
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width <= maxWidth) {
+          line = test;
+        } else {
+          if (line) lines.push(line);
+          if (ctx.measureText(word).width > maxWidth) {
+            let chunk = "";
+            for (const ch of word) {
+              if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
+                lines.push(chunk);
+                chunk = ch;
+              } else {
+                chunk += ch;
+              }
+            }
+            line = chunk;
+          } else {
+            line = word;
+          }
+        }
+      }
+      if (line) lines.push(line);
+    }
+    return lines.length ? lines : [""];
+  }
+
+  // Shared helper: 100% offline ZIP reader (uses JSZip if loaded, else pure-JS EOCD + DecompressionStream)
+  async function readZipEntriesOffline(file) {
+    if (typeof window.JSZip === "function") {
+      const zip = await window.JSZip.loadAsync(file);
+      const out = [];
+      for (const [name, entry] of Object.entries(zip.files)) {
+        if (entry.dir) continue;
+        out.push({
+          name,
+          asyncBytes: () => entry.async("uint8array"),
+          asyncText: () => entry.async("string")
+        });
+      }
+      return out;
+    }
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    const dv = new DataView(buf);
+    let eocdPos = -1;
+    const minPos = Math.max(0, u8.length - 65558);
+    for (let i = u8.length - 22; i >= minPos; i -= 1) {
+      if (dv.getUint32(i, true) === 0x06054b50) {
+        eocdPos = i;
+        break;
+      }
+    }
+    if (eocdPos < 0) throw new Error("Invalid or unsupported ZIP file.");
+    const totalEntries = dv.getUint16(eocdPos + 10, true);
+    let cdOffset = dv.getUint32(eocdPos + 16, true);
+    const dec = new TextDecoder("utf-8");
+    const entries = [];
+    for (let i = 0; i < totalEntries && cdOffset + 46 <= u8.length; i += 1) {
+      if (dv.getUint32(cdOffset, true) !== 0x02014b50) break;
+      const compMethod = dv.getUint16(cdOffset + 10, true);
+      const compSize = dv.getUint32(cdOffset + 20, true);
+      const nameLen = dv.getUint16(cdOffset + 28, true);
+      const extraLen = dv.getUint16(cdOffset + 30, true);
+      const commentLen = dv.getUint16(cdOffset + 32, true);
+      const localOffset = dv.getUint32(cdOffset + 42, true);
+      const name = dec.decode(u8.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+      cdOffset += 46 + nameLen + extraLen + commentLen;
+      if (name.endsWith("/")) continue;
+      const asyncBytes = async () => {
+        if (dv.getUint32(localOffset, true) !== 0x04034b50) throw new Error(`Corrupt entry: ${name}`);
+        const lNameLen = dv.getUint16(localOffset + 26, true);
+        const lExtraLen = dv.getUint16(localOffset + 28, true);
+        const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+        const compressed = u8.subarray(dataStart, dataStart + compSize);
+        if (compMethod === 0) return compressed;
+        if (compMethod === 8) {
+          if (typeof DecompressionStream !== "function") {
+            throw new Error("Deflate decompression not supported in this browser.");
+          }
+          const ds = new DecompressionStream("deflate-raw");
+          const outBuf = await new Response(new Blob([compressed]).stream().pipeThrough(ds)).arrayBuffer();
+          return new Uint8Array(outBuf);
+        }
+        throw new Error(`Unsupported ZIP compression method (${compMethod}).`);
+      };
+      entries.push({
+        name,
+        asyncBytes,
+        asyncText: async () => dec.decode(await asyncBytes())
+      });
+    }
+    return entries;
+  }
+
+  // 23. WhatsApp Chat ZIP -> Clean Printable PDF
+  (() => {
+    let parsedMessages = [];
+    let zipImageMap = new Map();
+    let lastPdfBlob = null;
+
+    function parseWhatsAppText(rawText) {
+      const lines = rawText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+      const iosRe = /^\[(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4},\s*\d{1,2}:\d{2}(?::\d{2})?(?:[\s\u202f\u00a0]*[APap][Mm])?)\]\s+(.*)$/;
+      const androidRe = /^(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4},\s*\d{1,2}:\d{2}(?::\d{2})?(?:[\s\u202f\u00a0]*[APap][Mm])?)\s+-\s+(.*)$/;
+      const msgs = [];
+      for (const rawLine of lines) {
+        const line = rawLine.replace(/[\u200e\u200f]/g, "");
+        const m = iosRe.exec(line) || androidRe.exec(line);
+        if (m) {
+          const ts = m[1].replace(/[\u202f\u00a0]/g, " ");
+          const body = m[2];
+          const colonIdx = body.indexOf(": ");
+          if (colonIdx > 0 && colonIdx < 64) {
+            const sender = body.slice(0, colonIdx).trim();
+            const text = body.slice(colonIdx + 2);
+            msgs.push({ ts, sender, text, system: false });
+          } else {
+            msgs.push({ ts, sender: "", text: body, system: true });
+          }
+        } else if (msgs.length > 0) {
+          msgs[msgs.length - 1].text += `\n${line}`;
+        }
+      }
+      return msgs;
+    }
+
+    function extractAttachedImageName(text) {
+      const m1 = /<attached:\s*([^>]+)>/i.exec(text);
+      if (m1) return m1[1].trim();
+      const m2 = /([^\s\/\\]+\.(?:jpe?g|png|webp))\s*\(file attached\)/i.exec(text);
+      if (m2) return m2[1].trim();
+      return null;
+    }
+
+    $("wa-file").addEventListener("change", async () => {
+      const file = $("wa-file").files && $("wa-file").files[0];
+      setPickedLabel("wa-file", $("wa-file").files);
+      parsedMessages = [];
+      zipImageMap = new Map();
+      lastPdfBlob = null;
+      $("wa-generate").disabled = true;
+      $("wa-download").disabled = true;
+      $("wa-share").disabled = true;
+      $("wa-preview-canvas").hidden = true;
+      if (!file) return;
+
+      try {
+        status("wa-status", "Reading WhatsApp export locally…");
+        let chatText = "";
+        if (file.name.toLowerCase().endsWith(".zip")) {
+          const entries = await readZipEntriesOffline(file);
+          const txtEntry = entries.find((e) => /(^|\/)_?chat\.txt$/i.test(e.name)) || entries.find((e) => /\.txt$/i.test(e.name));
+          if (!txtEntry) throw new Error("No chat .txt file found inside this ZIP.");
+          chatText = await txtEntry.asyncText();
+          for (const e of entries) {
+            if (/\.(jpe?g|png|webp)$/i.test(e.name)) {
+              const base = e.name.split("/").pop().toLowerCase();
+              zipImageMap.set(base, e);
+            }
+          }
+        } else {
+          chatText = await file.text();
+        }
+        parsedMessages = parseWhatsAppText(chatText);
+        if (!parsedMessages.length) throw new Error("Could not detect WhatsApp messages in this file.");
+
+        const senders = [];
+        for (const m of parsedMessages) {
+          if (!m.system && m.sender && !senders.includes(m.sender)) senders.push(m.sender);
+        }
+        const sel = $("wa-me-sender");
+        sel.innerHTML = '<option value="">Auto-detect</option>';
+        senders.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          sel.appendChild(opt);
+        });
+        if (senders.length >= 2) sel.value = senders[1];
+        if (!$("wa-title").value.trim()) {
+          $("wa-title").value = file.name.replace(/\.(zip|txt)$/i, "").replace(/^WhatsApp Chat with\s*/i, "");
+        }
+        $("wa-generate").disabled = false;
+        status("wa-status", `Parsed ${parsedMessages.length} messages (${senders.length} participants${zipImageMap.size ? `, ${zipImageMap.size} images` : ""}). Tap Generate Printable PDF.`);
+      } catch (err) {
+        status("wa-status", err.message || "Could not read WhatsApp export.", true);
+      }
+    });
+
+    $("wa-generate").addEventListener("click", async () => {
+      if (!parsedMessages.length) return;
+      $("wa-generate").disabled = true;
+      try {
+        const W = 1240;
+        const H = 1754;
+        const marginX = 64;
+        const topY = 120;
+        const bottomMargin = 80;
+        const includeImgs = $("wa-include-images").checked;
+        const title = $("wa-title").value.trim() || "WhatsApp Chat Export";
+        const chosenMe = $("wa-me-sender").value;
+        const firstSender = (parsedMessages.find((m) => !m.system && m.sender) || {}).sender || "";
+        const meSender = chosenMe || firstSender;
+
+        const pages = [];
+        const newPage = (isFirst) => {
+          const c = document.createElement("canvas");
+          c.width = W;
+          c.height = H;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = "#075e54";
+          ctx.fillRect(0, 0, W, isFirst ? 92 : 54);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = isFirst ? "bold 28px system-ui, sans-serif" : "bold 18px system-ui, sans-serif";
+          ctx.fillText(title, marginX, isFirst ? 48 : 34);
+          if (isFirst) {
+            ctx.font = "15px system-ui, sans-serif";
+            ctx.fillStyle = "#d9f2ec";
+            ctx.fillText(`${parsedMessages.length} messages · Generated offline by TrimDock`, marginX, 74);
+          }
+          pages.push({ canvas: c, pageWidthPt: 595.28, pageHeightPt: 841.89 });
+          return { c, ctx, y: isFirst ? topY : 78 };
+        };
+
+        let page = newPage(true);
+        const maxBubbleW = 720;
+        const padX = 18;
+        const padY = 14;
+        const lineH = 26;
+
+        for (let i = 0; i < parsedMessages.length; i += 1) {
+          if (i % 40 === 0) status("wa-status", `Rendering message ${i + 1} of ${parsedMessages.length}…`);
+          const m = parsedMessages[i];
+          const ctx = page.ctx;
+
+          if (m.system) {
+            ctx.font = "17px system-ui, sans-serif";
+            const lines = wrapCanvasLines(ctx, m.text, 760);
+            const boxH = lines.length * 22 + 16;
+            if (page.y + boxH > H - bottomMargin) page = newPage(false);
+            const c2 = page.ctx;
+            c2.font = "17px system-ui, sans-serif";
+            c2.fillStyle = "#eef1f4";
+            c2.beginPath();
+            c2.roundRect(W / 2 - 390, page.y, 780, boxH, 10);
+            c2.fill();
+            c2.fillStyle = "#525866";
+            c2.textAlign = "center";
+            lines.forEach((ln, idx) => c2.fillText(ln, W / 2, page.y + 24 + idx * 22));
+            c2.textAlign = "left";
+            page.y += boxH + 12;
+            continue;
+          }
+
+          let imgEl = null;
+          let imgW = 0;
+          let imgH = 0;
+          if (includeImgs && zipImageMap.size) {
+            const attName = extractAttachedImageName(m.text);
+            if (attName) {
+              const entry = zipImageMap.get(attName.toLowerCase());
+              if (entry) {
+                try {
+                  const u8 = await entry.asyncBytes();
+                  const ext = attName.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+                  const blob = new Blob([u8], { type: ext });
+                  imgEl = await blobToImage(blob);
+                  const scale = Math.min(1, 380 / imgEl.naturalWidth, 280 / imgEl.naturalHeight);
+                  imgW = Math.round(imgEl.naturalWidth * scale);
+                  imgH = Math.round(imgEl.naturalHeight * scale);
+                } catch (_e) {
+                  imgEl = null;
+                }
+              }
+            }
+          }
+
+          ctx.font = "20px system-ui, sans-serif";
+          const cleanText = imgEl ? m.text.replace(/<attached:[^>]+>/gi, "").replace(/[^\s\/\\]+\.(?:jpe?g|png|webp)\s*\(file attached\)/gi, "").trim() : m.text;
+          const textLines = cleanText ? wrapCanvasLines(ctx, cleanText, maxBubbleW - padX * 2) : [];
+          let widest = 180;
+          textLines.forEach((ln) => { widest = Math.max(widest, ctx.measureText(ln).width); });
+          ctx.font = "bold 16px system-ui, sans-serif";
+          if (m.sender) widest = Math.max(widest, ctx.measureText(m.sender).width);
+          ctx.font = "14px system-ui, sans-serif";
+          widest = Math.max(widest, ctx.measureText(m.ts).width + 20);
+          if (imgEl) widest = Math.max(widest, imgW);
+
+          const bubbleW = Math.min(maxBubbleW, Math.ceil(widest + padX * 2));
+          const senderH = m.sender ? 22 : 0;
+          const imgBlockH = imgEl ? imgH + 10 : 0;
+          const textH = textLines.length * lineH;
+          const tsH = 20;
+          const bubbleH = padY * 2 + senderH + imgBlockH + textH + tsH;
+
+          if (page.y + bubbleH > H - bottomMargin) page = newPage(false);
+          const c2 = page.ctx;
+          const isMe = m.sender === meSender;
+          const bx = isMe ? W - marginX - bubbleW : marginX;
+          const by = page.y;
+
+          c2.fillStyle = isMe ? "#dcf8c6" : "#f3f4f6";
+          c2.strokeStyle = isMe ? "#b7e19c" : "#dce0e6";
+          c2.lineWidth = 1.5;
+          c2.beginPath();
+          c2.roundRect(bx, by, bubbleW, bubbleH, 14);
+          c2.fill();
+          c2.stroke();
+
+          let curY = by + padY;
+          if (m.sender) {
+            c2.font = "bold 16px system-ui, sans-serif";
+            c2.fillStyle = isMe ? "#125c3a" : "#4b388c";
+            c2.fillText(m.sender, bx + padX, curY + 15);
+            curY += senderH;
+          }
+          if (imgEl) {
+            c2.drawImage(imgEl, bx + padX, curY + 4, imgW, imgH);
+            curY += imgBlockH;
+          }
+          c2.font = "20px system-ui, sans-serif";
+          c2.fillStyle = "#181a20";
+          textLines.forEach((ln, idx) => {
+            c2.fillText(ln, bx + padX, curY + 20 + idx * lineH);
+          });
+          curY += textH;
+          c2.font = "14px system-ui, sans-serif";
+          c2.fillStyle = "#6b7280";
+          c2.textAlign = "right";
+          c2.fillText(m.ts, bx + bubbleW - padX, by + bubbleH - 10);
+          c2.textAlign = "left";
+
+          page.y += bubbleH + 14;
+        }
+
+        // Page numbers
+        pages.forEach((p, idx) => {
+          const ctx = p.canvas.getContext("2d");
+          ctx.font = "15px system-ui, sans-serif";
+          ctx.fillStyle = "#6b7280";
+          ctx.textAlign = "center";
+          ctx.fillText(`Page ${idx + 1} of ${pages.length}`, W / 2, H - 32);
+          ctx.textAlign = "left";
+        });
+
+        const prev = $("wa-preview-canvas");
+        prev.width = pages[0].canvas.width;
+        prev.height = pages[0].canvas.height;
+        prev.getContext("2d").drawImage(pages[0].canvas, 0, 0);
+        prev.hidden = false;
+
+        lastPdfBlob = buildJpegPdfBlob(pages);
+        $("wa-download").disabled = false;
+        $("wa-share").disabled = false;
+        status("wa-status", `Ready: ${pages.length}-page printable PDF (${bytes(lastPdfBlob.size)}).`);
+      } catch (err) {
+        status("wa-status", err.message || "Could not generate WhatsApp PDF.", true);
+      } finally {
+        $("wa-generate").disabled = false;
+      }
+    });
+
+    $("wa-download").addEventListener("click", async () => {
+      if (!lastPdfBlob) return;
+      await download(lastPdfBlob, "trimdock-whatsapp-chat.pdf", { tool: "WhatsApp Chat PDF" });
+      status("wa-status", `Downloaded trimdock-whatsapp-chat.pdf (${bytes(lastPdfBlob.size)}).`);
+    });
+    $("wa-share").addEventListener("click", async () => {
+      if (!lastPdfBlob) return;
+      $("wa-share").disabled = true;
+      try {
+        await shareExportBlob(lastPdfBlob, "trimdock-whatsapp-chat.pdf", "WhatsApp Chat PDF");
+      } finally {
+        $("wa-share").disabled = !lastPdfBlob;
+      }
+    });
+  })();
+
+  // 24. Quick Invoice & Receipt PDF Generator
+  (() => {
+    let invMode = "Invoice";
+    let invCur = "INR";
+    let invItems = [{ desc: "Design & Consulting Service", qty: 1, price: 2500 }];
+    let lastInvBlob = null;
+
+    const invDateInput = $("inv-date");
+    if (invDateInput && !invDateInput.value) {
+      invDateInput.value = new Date().toISOString().slice(0, 10);
+    }
+
+    function fmtMoney(val) {
+      const sym = invCur === "INR" ? "₹" : "$";
+      return `${sym}${Number(val || 0).toLocaleString(invCur === "INR" ? "en-IN" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function updateSummary() {
+      const subtotal = invItems.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+      const taxPct = Math.max(0, Number($("inv-tax").value) || 0);
+      const taxAmt = subtotal * (taxPct / 100);
+      const total = subtotal + taxAmt;
+      $("inv-subtotal-val").textContent = fmtMoney(subtotal);
+      $("inv-tax-pct-val").textContent = String(taxPct);
+      $("inv-tax-val").textContent = fmtMoney(taxAmt);
+      $("inv-total-val").textContent = fmtMoney(total);
+      return { subtotal, taxPct, taxAmt, total };
+    }
+
+    function renderItemsList() {
+      const box = $("inv-items-list");
+      box.innerHTML = "";
+      invItems.forEach((it, idx) => {
+        const row = document.createElement("div");
+        row.className = "invoice-item-row";
+
+        const descInp = document.createElement("input");
+        descInp.type = "text";
+        descInp.placeholder = "Item description";
+        descInp.value = it.desc;
+        descInp.addEventListener("input", () => { it.desc = descInp.value; });
+
+        const qtyInp = document.createElement("input");
+        qtyInp.type = "number";
+        qtyInp.min = "0";
+        qtyInp.step = "1";
+        qtyInp.placeholder = "Qty";
+        qtyInp.value = String(it.qty);
+        qtyInp.addEventListener("input", () => { it.qty = Number(qtyInp.value) || 0; updateSummary(); });
+
+        const priceInp = document.createElement("input");
+        priceInp.type = "number";
+        priceInp.min = "0";
+        priceInp.step = "0.01";
+        priceInp.placeholder = "Price";
+        priceInp.value = String(it.price);
+        priceInp.addEventListener("input", () => { it.price = Number(priceInp.value) || 0; updateSummary(); });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "invoice-remove-btn";
+        delBtn.textContent = "×";
+        delBtn.title = "Remove item";
+        delBtn.disabled = invItems.length === 1;
+        delBtn.addEventListener("click", () => {
+          if (invItems.length <= 1) return;
+          invItems.splice(idx, 1);
+          renderItemsList();
+          updateSummary();
+        });
+
+        row.append(descInp, qtyInp, priceInp, delBtn);
+        box.appendChild(row);
+      });
+      updateSummary();
+    }
+
+    document.querySelectorAll("[data-inv-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        invMode = btn.dataset.invMode;
+        document.querySelectorAll("[data-inv-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+        if (invMode === "Rent Receipt (HRA)") {
+          $("inv-seller-label").childNodes[0].textContent = "Landlord Name\n            ";
+          $("inv-client-label").childNodes[0].textContent = "Tenant Name\n            ";
+          if (invItems.length === 1 && invItems[0].desc === "Design & Consulting Service") {
+            invItems[0].desc = "Monthly House Rent";
+            renderItemsList();
+          }
+        } else {
+          $("inv-seller-label").childNodes[0].textContent = "Seller / Business Name\n            ";
+          $("inv-client-label").childNodes[0].textContent = "Client / Tenant Name\n            ";
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-inv-cur]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        invCur = btn.dataset.invCur;
+        document.querySelectorAll("[data-inv-cur]").forEach((b) => b.classList.toggle("active", b === btn));
+        updateSummary();
+      });
+    });
+
+    $("inv-add-item").addEventListener("click", () => {
+      invItems.push({ desc: "", qty: 1, price: 0 });
+      renderItemsList();
+    });
+    $("inv-tax").addEventListener("input", updateSummary);
+
+    renderItemsList();
+
+    $("inv-generate").addEventListener("click", () => {
+      const W = 1240;
+      const H = 1754;
+      const canvas = $("inv-preview-canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#4f46e5";
+      ctx.fillRect(0, 0, W, 24);
+
+      const seller = $("inv-seller").value.trim() || "Seller / Landlord";
+      const client = $("inv-client").value.trim() || "Client / Tenant";
+      const dateStr = $("inv-date").value || new Date().toISOString().slice(0, 10);
+      const refNum = $("inv-number").value.trim() || `TD-${dateStr.replace(/-/g, "")}`;
+      const notes = $("inv-notes").value.trim();
+      const { subtotal, taxPct, taxAmt, total } = updateSummary();
+
+      ctx.fillStyle = "#111827";
+      ctx.font = "bold 44px system-ui, sans-serif";
+      ctx.fillText(invMode.toUpperCase(), 80, 118);
+
+      ctx.textAlign = "right";
+      ctx.font = "bold 20px system-ui, sans-serif";
+      ctx.fillStyle = "#4f46e5";
+      ctx.fillText(`# ${refNum}`, W - 80, 96);
+      ctx.font = "19px system-ui, sans-serif";
+      ctx.fillStyle = "#4b5563";
+      ctx.fillText(`Date: ${dateStr}`, W - 80, 128);
+      ctx.textAlign = "left";
+
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(80, 165);
+      ctx.lineTo(W - 80, 165);
+      ctx.stroke();
+
+      // Parties
+      ctx.font = "bold 16px system-ui, sans-serif";
+      ctx.fillStyle = "#6b7280";
+      ctx.fillText(invMode === "Rent Receipt (HRA)" ? "LANDLORD" : "FROM", 80, 215);
+      ctx.fillText(invMode === "Rent Receipt (HRA)" ? "TENANT" : (invMode === "Payment Receipt" ? "RECEIVED FROM" : "BILL TO"), 640, 215);
+
+      ctx.font = "bold 26px system-ui, sans-serif";
+      ctx.fillStyle = "#111827";
+      ctx.fillText(seller, 80, 252);
+      ctx.fillText(client, 640, 252);
+
+      // Table Header
+      let y = 330;
+      ctx.fillStyle = "#f3f4f6";
+      ctx.fillRect(80, y, W - 160, 52);
+      ctx.font = "bold 18px system-ui, sans-serif";
+      ctx.fillStyle = "#374151";
+      ctx.fillText("DESCRIPTION", 100, y + 33);
+      ctx.textAlign = "right";
+      ctx.fillText("QTY", 810, y + 33);
+      ctx.fillText("RATE", 980, y + 33);
+      ctx.fillText("AMOUNT", W - 100, y + 33);
+      ctx.textAlign = "left";
+      y += 64;
+
+      invItems.forEach((it, idx) => {
+        const lineAmt = (Number(it.qty) || 0) * (Number(it.price) || 0);
+        if (idx % 2 === 1) {
+          ctx.fillStyle = "#fafafa";
+          ctx.fillRect(80, y - 6, W - 160, 52);
+        }
+        ctx.font = "20px system-ui, sans-serif";
+        ctx.fillStyle = "#111827";
+        ctx.fillText(it.desc || "Item", 100, y + 28);
+        ctx.textAlign = "right";
+        ctx.fillText(String(it.qty || 0), 810, y + 28);
+        ctx.fillText(fmtMoney(it.price), 980, y + 28);
+        ctx.font = "bold 20px system-ui, sans-serif";
+        ctx.fillText(fmtMoney(lineAmt), W - 100, y + 28);
+        ctx.textAlign = "left";
+        y += 54;
+      });
+
+      y += 28;
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.beginPath();
+      ctx.moveTo(680, y);
+      ctx.lineTo(W - 80, y);
+      ctx.stroke();
+      y += 40;
+
+      ctx.font = "20px system-ui, sans-serif";
+      ctx.fillStyle = "#4b5563";
+      ctx.fillText("Subtotal", 720, y);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#111827";
+      ctx.fillText(fmtMoney(subtotal), W - 100, y);
+      ctx.textAlign = "left";
+      y += 38;
+
+      if (taxPct > 0) {
+        ctx.fillStyle = "#4b5563";
+        ctx.fillText(`Tax / GST (${taxPct}%)`, 720, y);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#111827";
+        ctx.fillText(fmtMoney(taxAmt), W - 100, y);
+        ctx.textAlign = "left";
+        y += 40;
+      }
+
+      ctx.fillStyle = "#eef2ff";
+      ctx.fillRect(680, y - 10, W - 760, 62);
+      ctx.font = "bold 26px system-ui, sans-serif";
+      ctx.fillStyle = "#312e81";
+      ctx.fillText("TOTAL", 705, y + 30);
+      ctx.textAlign = "right";
+      ctx.fillText(fmtMoney(total), W - 100, y + 30);
+      ctx.textAlign = "left";
+      y += 96;
+
+      if (notes) {
+        ctx.font = "bold 16px system-ui, sans-serif";
+        ctx.fillStyle = "#6b7280";
+        ctx.fillText("NOTES", 80, y);
+        ctx.font = "19px system-ui, sans-serif";
+        ctx.fillStyle = "#374151";
+        wrapCanvasLines(ctx, notes, W - 160).forEach((ln, i) => {
+          ctx.fillText(ln, 80, y + 30 + i * 26);
+        });
+      }
+
+      // Signature line
+      ctx.strokeStyle = "#9ca3af";
+      ctx.beginPath();
+      ctx.moveTo(W - 360, H - 140);
+      ctx.lineTo(W - 80, H - 140);
+      ctx.stroke();
+      ctx.font = "16px system-ui, sans-serif";
+      ctx.fillStyle = "#6b7280";
+      ctx.textAlign = "center";
+      ctx.fillText("Authorized Signature", W - 220, H - 112);
+      ctx.textAlign = "left";
+
+      canvas.hidden = false;
+      lastInvBlob = buildJpegPdfBlob([{ canvas, pageWidthPt: 595.28, pageHeightPt: 841.89 }]);
+      $("inv-download").disabled = false;
+      $("inv-share").disabled = false;
+      status("inv-status", `${invMode} PDF ready (${fmtMoney(total)} · ${bytes(lastInvBlob.size)}).`);
+    });
+
+    $("inv-download").addEventListener("click", async () => {
+      if (!lastInvBlob) return;
+      const slug = invMode.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      await download(lastInvBlob, `trimdock-${slug}.pdf`, { tool: "Invoice & Receipt PDF" });
+      status("inv-status", `Saved trimdock-${slug}.pdf (${bytes(lastInvBlob.size)}).`);
+    });
+    $("inv-share").addEventListener("click", async () => {
+      if (!lastInvBlob) return;
+      $("inv-share").disabled = true;
+      try {
+        await shareExportBlob(lastInvBlob, "trimdock-invoice.pdf", invMode);
+      } finally {
+        $("inv-share").disabled = !lastInvBlob;
+      }
+    });
+  })();
+
+  // 25. Text-to-Handwriting Notes PDF Generator
+  (() => {
+    let lastNotesBlob = null;
+
+    $("notes-size").addEventListener("input", () => {
+      $("notes-size-label").textContent = `${$("notes-size").value} px`;
+    });
+
+    function drawNotebookPage(paper, lineH) {
+      const W = 1240;
+      const H = 1754;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#fcfaf2";
+      ctx.fillRect(0, 0, W, H);
+
+      if (paper === "ruled") {
+        ctx.strokeStyle = "#cbd8eb";
+        ctx.lineWidth = 1.5;
+        for (let y = 130; y < H - 70; y += lineH) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "#e8a0a4";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(136, 0);
+        ctx.lineTo(136, H);
+        ctx.stroke();
+      } else if (paper === "grid") {
+        ctx.strokeStyle = "#dbe4f0";
+        ctx.lineWidth = 1;
+        const step = 36;
+        for (let x = 0; x < W; x += step) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, H);
+          ctx.stroke();
+        }
+        for (let y = 0; y < H; y += step) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+      }
+      return { canvas, ctx, W, H };
+    }
+
+    $("notes-generate").addEventListener("click", () => {
+      const text = $("notes-text").value;
+      if (!text.trim()) {
+        status("notes-status", "Please paste or type some text first.", true);
+        return;
+      }
+      const paper = $("notes-paper").value;
+      const ink = $("notes-ink").value;
+      const fontSize = Number($("notes-size").value || 30);
+      const lineH = Math.round(fontSize * 1.55);
+      const startX = paper === "ruled" ? 162 : 90;
+      const maxW = 1240 - startX - 80;
+      const fontSpec = `${fontSize}px "Segoe Script", "Bradley Hand", "Comic Sans MS", "Apple Chancery", cursive`;
+
+      const measureCanvas = document.createElement("canvas");
+      const mCtx = measureCanvas.getContext("2d");
+      mCtx.font = fontSpec;
+      const lines = wrapCanvasLines(mCtx, text, maxW);
+
+      const pages = [];
+      let cur = drawNotebookPage(paper, lineH);
+      let y = 130;
+
+      lines.forEach((ln, idx) => {
+        if (y > cur.H - 90) {
+          pages.push({ canvas: cur.canvas, pageWidthPt: 595.28, pageHeightPt: 841.89 });
+          cur = drawNotebookPage(paper, lineH);
+          y = 130;
+        }
+        if (ln) {
+          const jitterX = ((idx % 3) - 1) * 1.4;
+          cur.ctx.font = fontSpec;
+          cur.ctx.fillStyle = ink;
+          cur.ctx.fillText(ln, startX + jitterX, y - 8);
+        }
+        y += lineH;
+      });
+      pages.push({ canvas: cur.canvas, pageWidthPt: 595.28, pageHeightPt: 841.89 });
+
+      const prev = $("notes-preview-canvas");
+      prev.width = pages[0].canvas.width;
+      prev.height = pages[0].canvas.height;
+      prev.getContext("2d").drawImage(pages[0].canvas, 0, 0);
+      prev.hidden = false;
+
+      lastNotesBlob = buildJpegPdfBlob(pages);
+      $("notes-download").disabled = false;
+      $("notes-share").disabled = false;
+      status("notes-status", `Rendered ${pages.length}-page handwritten PDF (${bytes(lastNotesBlob.size)}).`);
+    });
+
+    $("notes-download").addEventListener("click", async () => {
+      if (!lastNotesBlob) return;
+      await download(lastNotesBlob, "trimdock-handwritten-notes.pdf", { tool: "Handwriting Notes PDF" });
+      status("notes-status", `Saved trimdock-handwritten-notes.pdf (${bytes(lastNotesBlob.size)}).`);
+    });
+    $("notes-share").addEventListener("click", async () => {
+      if (!lastNotesBlob) return;
+      $("notes-share").disabled = true;
+      try {
+        await shareExportBlob(lastNotesBlob, "trimdock-handwritten-notes.pdf", "Handwritten Notes PDF");
+      } finally {
+        $("notes-share").disabled = !lastNotesBlob;
       }
     });
   })();

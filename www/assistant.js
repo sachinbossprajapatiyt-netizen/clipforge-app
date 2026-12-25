@@ -187,6 +187,9 @@
       coloring: () => `Photo → Coloring Page khol ${g("raha hoon", "rahi hoon")} — kisi bhi photo ko printable B&W outline mein badlo! 🎨`,
       carousel: () => `Instagram Carousel Splitter khol ${g("raha hoon", "rahi hoon")} — wide photo ko 2, 3 ya 4 seamless swipe panels mein slice karo! 📱`,
       contactsheet: () => `Video Contact Sheet khol ${g("raha hoon", "rahi hoon")} — 3×3 ya 4×4 timestamped thumbnail grid PNG banao! 🎞️`,
+      whatsapp: () => `WhatsApp Chat → PDF tool khol ${g("raha hoon", "rahi hoon")} — exported .zip ya .txt chat ko clean printable PDF bubbles mein badlo! 💬`,
+      invoice: () => `Invoice & Receipt PDF tool khol ${g("raha hoon", "rahi hoon")} — INR/USD invoice, payment receipt ya HRA rent receipt PDF banao! 🧾`,
+      notes: () => `Text → Handwriting PDF tool khol ${g("raha hoon", "rahi hoon")} — typed notes ko ruled/grid notebook pages par render karo! ✍️`,
       crop: () => `Social & DP Cropper khol ${g("raha hoon", "rahi hoon")} — 9:16, 1:1, 4:5 ratios ke saath! 🖼️`,
       convert: () => `Photo Format Converter khol ${g("raha hoon", "rahi hoon")} — JPG, PNG, WEBP mein convert karo! 🔄`,
       editor: () => `Thumbnail & Watermark Editor khol ${g("raha hoon", "rahi hoon")}! ✍️`,
@@ -225,6 +228,9 @@
       coloring: () => "Opening Photo → Printable Coloring Page — turn any photo into a crisp B&W outline! 🎨",
       carousel: () => "Opening Instagram Carousel Splitter — slice wide photos into 2, 3, or 4 seamless panels + ZIP! 📱",
       contactsheet: () => "Opening Video Contact Sheet — generate a 3×3 or 4×4 timestamped frame grid PNG! 🎞️",
+      whatsapp: () => "Opening WhatsApp Chat → PDF — convert exported .zip or .txt chats into clean multi-page printable PDF bubbles! 💬",
+      invoice: () => "Opening Quick Invoice & Receipt PDF — create INR/USD invoices, payment receipts & HRA rent receipts with live GST! 🧾",
+      notes: () => "Opening Text → Handwriting Notes PDF — render typed text onto Ruled, Grid or Plain notebook pages! ✍️",
       crop: () => "Opening Social & DP Cropper! 🖼️",
       convert: () => "Opening Photo Format Converter (JPG/PNG/WEBP)! 🔄",
       editor: () => "Opening Thumbnail & Watermark Editor! ✍️",
@@ -263,6 +269,9 @@
       coloring: () => `Photo → Coloring Page खोल ${g("रहा हूँ", "रही हूँ")} — फोटो को प्रिंटेबल कलरिंग आउटलाइन में बदलें! 🎨`,
       carousel: () => `Instagram Carousel Splitter खोल ${g("रहा हूँ", "रही हूँ")} — वाइड फोटो को सीमलेस स्लाइस में काटें! 📱`,
       contactsheet: () => `Video Contact Sheet खोल ${g("रहा हूँ", "रही हूँ")} — वीडियो से 3×3 या 4×4 थंबनेल ग्रिड बनाएं! 🎞️`,
+      whatsapp: () => `WhatsApp Chat → PDF खोल ${g("रहा हूँ", "रही हूँ")} — एक्सपोर्टेड चैट को प्रिंटेबल PDF में बदलें! 💬`,
+      invoice: () => `Invoice & Receipt PDF खोल ${g("रहा हूँ", "रही हूँ")} — GST के साथ इनवॉइस या HRA रेंट रसीद PDF बनाएं! 🧾`,
+      notes: () => `Text → Handwriting PDF खोल ${g("रहा हूँ", "रही हूँ")} — नोट्स को हैंडराइटिंग स्टाइल में PDF बनाएं! ✍️`,
       crop: () => `Social & DP Cropper खोल ${g("रहा हूँ", "रही हूँ")}! 🖼️`,
       convert: () => `Photo Format Converter खोल ${g("रहा हूँ", "रही हूँ")}! 🔄`,
       editor: () => `Thumbnail & Watermark Editor खोल ${g("रहा हूँ", "रही हूँ")}! ✍️`,
@@ -301,6 +310,9 @@
       coloring: () => "Photo → Coloring Page उघडत आहे — फोटोचे कलरिंग आउटलाइन बनवा! 🎨",
       carousel: () => "Instagram Carousel Splitter उघडत आहे — वाइड फोटो सीमलेस पॅनेल्समध्ये कापा! 📱",
       contactsheet: () => "Video Contact Sheet उघडत आहे — व्हिडिओचे 3×3 किंवा 4×4 थंबनेल ग्रिड बनवा! 🎞️",
+      whatsapp: () => "WhatsApp Chat → PDF उघडत आहे — एक्सपोर्टेड चॅट प्रिंटेबल PDF मध्ये बदला! 💬",
+      invoice: () => "Invoice & Receipt PDF उघडत आहे — GST सह इनव्हॉइस किंवा HRA भाडे पावती PDF बनवा! 🧾",
+      notes: () => "Text → Handwriting PDF उघडत आहे — नोट्स हँडरायटिंग स्टाईल PDF मध्ये बनवा! ✍️",
       crop: () => "Social & DP Cropper उघडत आहे! 🖼️",
       convert: () => "Photo Format Converter उघडत आहे! 🔄",
       editor: () => "Thumbnail & Watermark Editor उघडत आहे! ✍️",
@@ -339,6 +351,9 @@
       coloring: () => "¡Abriendo Foto → Página para Colorear con detección de bordes! 🎨",
       carousel: () => "¡Abriendo Divisor de Carrusel de Instagram en 2, 3 o 4 paneles! 📱",
       contactsheet: () => "¡Abriendo Hoja de Contactos de Video (cuadrícula 3×3 o 4×4)! 🎞️",
+      whatsapp: () => "¡Abriendo WhatsApp Chat → PDF para convertir chats .zip o .txt en PDF imprimible! 💬",
+      invoice: () => "¡Abriendo Generador de Facturas y Recibos PDF (INR/USD e impuestos)! 🧾",
+      notes: () => "¡Abriendo Texto → Notas Manuscritas en PDF sobre papel rayado o cuadriculado! ✍️",
       crop: () => "¡Abriendo Recortador Social y DP! 🖼️",
       convert: () => "¡Abriendo Convertidor de Formato de Foto! 🔄",
       editor: () => "¡Abriendo Editor de Miniaturas y Marcas! ✍️",
@@ -514,6 +529,30 @@
       }
       addMessage("bot", dict.qr(isVid));
       maybeShowClosing();
+      return;
+    }
+
+    // 3a0. Batch 4 Zero-Upload Utility Tools
+    if (/(whatsapp.*pdf|chat.*pdf|_chat\.txt|chat zip|whatsapp export)/i.test(low)) {
+      openToolById("whatsapp");
+      guideWithFolder(dict.whatsapp(), "wa-file", fromDirectTap);
+      return;
+    }
+    if (/(invoice|receipt|rent receipt|\bhra\b|billing|\bgst\b|bill pdf)/i.test(low)) {
+      openToolById("invoice");
+      addMessage("bot", dict.invoice());
+      maybeShowClosing();
+      return;
+    }
+    if (/(handwrit|notes pdf|notebook|ruled paper|assignment pdf|text to hand)/i.test(low)) {
+      openToolById("notes");
+      addMessage("bot", dict.notes());
+      maybeShowClosing();
+      return;
+    }
+    if (/(batch.*compress|bulk.*resiz|bulk.*compress|batch.*resiz|max width|webp batch)/i.test(low)) {
+      openToolById("compress");
+      guideWithFolder(dict.compress(null), "compress-file", fromDirectTap);
       return;
     }
 

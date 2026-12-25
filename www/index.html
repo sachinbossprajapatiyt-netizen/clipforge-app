@@ -503,6 +503,24 @@
     .tool-launch small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.45; }
     .ai-badge { display: inline-flex; margin-left: 5px; padding: 2px 6px; border: 1px solid rgba(189, 156, 255, .35); border-radius: 5px; color: #d3baff; font-size: 9px; font-weight: 700; vertical-align: 1px; }
     .pro-badge { display: inline-flex; margin-left: 5px; padding: 2px 6px; border: 1px solid rgba(144, 231, 194, .35); border-radius: 5px; color: var(--mint); font-size: 9px; font-weight: 700; vertical-align: 1px; }
+    .offline-pill { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 2px 7px; border: 1px solid rgba(144, 231, 194, .24); border-radius: 999px; background: rgba(144, 231, 194, .07); color: #a8ecd0; font-size: 9.5px; font-weight: 600; letter-spacing: .2px; }
+    .offline-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--mint); }
+    .airplane-reassurance { margin: 12px auto 0; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid rgba(144, 231, 194, .22); border-radius: 999px; background: rgba(144, 231, 194, .06); color: #b7f0d7; font-size: 11.5px; font-weight: 500; }
+    .pill-toggle-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill-toggle { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+    .pill-toggle.active { border-color: var(--accent); background: rgba(165, 119, 255, .16); color: #efe9ff; }
+    .invoice-items-list { display: grid; gap: 8px; margin-top: 8px; }
+    .invoice-item-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 100px 36px; gap: 8px; align-items: center; }
+    @media (max-width: 560px) { .invoice-item-row { grid-template-columns: minmax(0, 1fr) 64px 86px 34px; gap: 6px; } }
+    .invoice-remove-btn { min-height: 38px; border: 1px solid var(--line); border-radius: 8px; background: #1a1824; color: #f39ea8; cursor: pointer; font-size: 16px; line-height: 1; }
+    .invoice-summary-box { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(20, 20, 30, .75); display: grid; gap: 5px; font-size: 13px; }
+    .invoice-summary-row { display: flex; justify-content: space-between; color: var(--muted); }
+    .invoice-summary-row.total { color: var(--text); font-weight: 700; font-size: 15px; padding-top: 6px; border-top: 1px solid var(--line); }
+    .notes-textarea { width: 100%; min-height: 170px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #14141e; color: var(--text); font: inherit; font-size: 13px; line-height: 1.55; resize: vertical; }
+    .notes-textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(165, 119, 255, .2); }
+    .doc-preview-canvas { display: block; max-width: 100%; width: 460px; margin: 14px auto 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+    .batch-progress-wrap { margin-top: 10px; }
+    .batch-progress-wrap progress { width: 100%; accent-color: var(--mint); height: 8px; }
 
     .tool-stage { margin-top: 18px; }
     .tool-stage-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
@@ -1363,6 +1381,7 @@
       </div>
       <h1>Make more.<br><span class="highlight">Keep it yours.</span></h1>
       <p class="hero-copy">A fast, private toolkit for video, photos, PDFs, passport sheets and fast offline edits. Choose a tool to get started — your files stay on your device.</p>
+      <div class="airplane-reassurance">✈ Works in Airplane Mode — zero server uploads.</div>
     </section>
 
     <section class="tool-group" id="video-tools" aria-labelledby="video-tools-heading">
@@ -1372,36 +1391,43 @@
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></span>
           <strong>Video Splitter</strong>
           <small>15s, 30s, 60s or custom clips · ZIP export</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="trim">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="9" y1="5" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="19"/></svg></span>
           <strong>Custom Range Cut</strong>
           <small>Choose a start and end time with a live preview.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="audio">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
           <strong>Speed, Mute &amp; Audio</strong>
           <small>Adjust playback speed, mute, or extract audio.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="frames">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span>
           <strong>Frame Grabber</strong>
           <small>Save JPG or PNG snapshots; bundle frames in ZIP.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="resize">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
           <strong>Resize, Rotate &amp; Compress</strong>
           <small>Downscale, rotate or flip a video on export.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="gif">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M9 10H7v4h2v-2"/><path d="M12 10v4"/><path d="M15 14v-4h3"/><path d="M15 12h2"/></svg></span>
           <strong>Short Video to GIF</strong>
           <small>Create a lightweight animated GIF from 2–5 seconds.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="contactsheet">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></span>
           <strong>Video Contact Sheet <span class="pro-badge">NEW</span></strong>
           <small>3×3 or 4×4 evenly spaced frames with timestamps on 1 PNG grid.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
       </div>
     </section>
@@ -1411,68 +1437,99 @@
       <div class="tool-grid">
         <button class="tool-launch" type="button" data-tool="compress">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
-          <strong>Photo Compressor <span class="pro-badge">KB</span></strong>
-          <small>Exact KB target, JPG/PNG/WEBP, compare slider &amp; batch ZIP.</small>
+          <strong>Photo Compressor &amp; Batch Resizer <span class="pro-badge">KB</span></strong>
+          <small>Exact KB target, max-width resize, WebP/JPG &amp; up to 30-photo batch ZIP.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="convert">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span>
           <strong>Photo Format Converter</strong>
           <small>Single or batch convert JPG, PNG &amp; WEBP with ZIP export.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="crop">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></span>
           <strong>Social &amp; DP Cropper</strong>
           <small>Zoom, offset &amp; Reels safe zone guide for 9:16, 16:9, 1:1, 4:5.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="editor">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg></span>
           <strong>Thumbnail &amp; Watermark Editor</strong>
           <small>Outlined text, background pill, opacity, size &amp; logo overlay.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="pdf">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
           <strong>Image to PDF</strong>
           <small>A4/Letter, orientation, margins &amp; drag/arrow reordering.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="passport">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.2"/><path d="M5.5 16.5c.8-2 2.1-3 3.5-3s2.7 1 3.5 3"/><line x1="15" y1="9" x2="19" y2="9"/><line x1="15" y1="13" x2="19" y2="13"/></svg></span>
           <strong>Passport &amp; Visa Photo Grid <span class="pro-badge">3.6</span></strong>
           <small>US 2×2", India 35×45mm, Exam strip, face guide &amp; 4×6 print sheet.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="exif">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
           <strong>EXIF / GPS Privacy Scrubber <span class="pro-badge">NEW</span></strong>
           <small>0–100 privacy risk score for GPS &amp; camera info · 1-tap clean export.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="redact">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="8" width="12" height="3" fill="currentColor"/><line x1="6" y1="15" x2="14" y2="15"/></svg></span>
           <strong>True Blackout PDF / KYC Redactor <span class="pro-badge">NEW</span></strong>
           <small>Draw permanent blackouts on Aadhaar, PAN, SSN &amp; export flattened PDF/PNG.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="beautify">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg></span>
           <strong>Screenshot Beautifier <span class="pro-badge">NEW</span></strong>
           <small>Gradient backdrops, padding, rounded corners, shadow &amp; window dots.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="idcard">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/></svg></span>
           <strong>ID Card Front + Back to PDF <span class="pro-badge">NEW</span></strong>
           <small>Place front &amp; back on 1 centered A4 print PDF with optional B&amp;W mode.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="darkslides">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M12 18v3"/><path d="M8 21h8"/><path d="M7 9h10"/><path d="M7 13h6"/></svg></span>
           <strong>Dark Slides → Light Print PDF <span class="pro-badge">NEW</span></strong>
           <small>Invert dark PDF slides or notes to crisp ink-saver white pages.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="coloring">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/></svg></span>
           <strong>Photo → Coloring Page <span class="pro-badge">NEW</span></strong>
           <small>Sobel edge-detection turns any photo into a printable B&amp;W outline.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
         <button class="tool-launch" type="button" data-tool="carousel">
           <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="6" height="14" rx="1"/><rect x="9" y="5" width="6" height="14" rx="1"/><rect x="16" y="5" width="6" height="14" rx="1"/></svg></span>
           <strong>Instagram Carousel Splitter <span class="pro-badge">NEW</span></strong>
           <small>Slice a wide photo into 2, 3, or 4 seamless swipeable panels + ZIP.</small>
+          <span class="offline-pill">Offline · No Upload</span>
+        </button>
+        <button class="tool-launch" type="button" data-tool="whatsapp">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+          <strong>WhatsApp Chat → PDF <span class="pro-badge">NEW</span></strong>
+          <small>Convert exported .zip or .txt chats into clean multi-page printable PDF bubbles.</small>
+          <span class="offline-pill">Offline · No Upload</span>
+        </button>
+        <button class="tool-launch" type="button" data-tool="invoice">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2H4z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg></span>
+          <strong>Invoice &amp; Receipt PDF <span class="pro-badge">NEW</span></strong>
+          <small>INR / USD invoices, payment receipts &amp; HRA rent receipts with live GST.</small>
+          <span class="offline-pill">Offline · No Upload</span>
+        </button>
+        <button class="tool-launch" type="button" data-tool="notes">
+          <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
+          <strong>Text → Handwriting PDF <span class="pro-badge">NEW</span></strong>
+          <small>Render typed notes onto Ruled, Grid or Plain notebook pages in Blue/Black ink.</small>
+          <span class="offline-pill">Offline · No Upload</span>
         </button>
       </div>
     </section>
@@ -1496,6 +1553,7 @@
             <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v3"/><path d="M14 20h6"/><path d="M20 20h1"/></svg></span>
             <strong>QR Code Maker <span class="pro-badge">OFFLINE</span></strong>
             <small>Static QR codes for URLs, Video Links, Wi-Fi, vCard, UPI &amp; WhatsApp.</small>
+            <span class="offline-pill">Offline · No Upload</span>
           </button>
         </div>
       </section>
@@ -1722,6 +1780,18 @@
               <option value="image/png">PNG</option>
             </select>
           </label>
+          <label>Max width (Batch / Resize)
+            <select id="compress-max-width">
+              <option value="0" selected>Original size</option>
+              <option value="1920">1920 px (Full HD)</option>
+              <option value="1280">1280 px (Web)</option>
+              <option value="1080">1080 px (Social)</option>
+              <option value="800">800 px (Compact)</option>
+            </select>
+          </label>
+        </div>
+        <div class="batch-progress-wrap" id="compress-batch-progress-wrap" hidden>
+          <progress id="compress-batch-progress" max="1" value="0"></progress>
         </div>
         <div class="exam-presets-wrap">
           <span class="exam-presets-label">Exam Form Presets</span>
@@ -2300,6 +2370,136 @@
         <p class="tool-status" id="bg-status" role="status"></p>
       </section>
 
+      <!-- 23. WhatsApp Chat ZIP -> Clean Printable PDF -->
+      <section class="card tool-panel" id="panel-whatsapp" data-title="WhatsApp Chat → PDF" hidden>
+        <h2>WhatsApp Chat &rarr; Clean Printable PDF <span class="pro-badge">NEW</span></h2>
+        <p>Select an exported WhatsApp chat <strong>.zip</strong> (with media) or <strong>.txt</strong> file. Everything is parsed locally in your browser into clean multi-page printable PDF message bubbles.</p>
+        <label class="upload-drop" for="wa-file" data-drop-for="wa-file">
+          <input id="wa-file" type="file" accept=".zip,.txt,application/zip,text/plain">
+          <span class="upload-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <p class="drop-title">Drop WhatsApp export (.zip or .txt) or <span style="color:var(--accent)">browse</span></p>
+          <span class="file-types"><span class="file-type">ZIP</span><span class="file-type">_CHAT.TXT</span></span>
+          <p class="upload-picked" id="wa-picked" hidden></p>
+        </label>
+        <div class="tool-fields">
+          <label>Chat title (PDF header)
+            <input id="wa-title" type="text" maxlength="60" placeholder="WhatsApp Chat Export">
+          </label>
+          <label>Right-side sender ("Me")
+            <select id="wa-me-sender">
+              <option value="">Auto-detect</option>
+            </select>
+          </label>
+        </div>
+        <label class="checkbox-row" style="margin-top:12px;">
+          <input id="wa-include-images" type="checkbox" checked> Include attached images from ZIP (when present)
+        </label>
+        <div class="tool-actions">
+          <button class="primary-button" id="wa-generate" type="button" disabled>Generate Printable PDF</button>
+          <button class="tool-secondary" id="wa-download" type="button" disabled>Download PDF</button>
+          <button class="tool-secondary share-action-btn" id="wa-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <p class="tool-status" id="wa-status" role="status"></p>
+        <canvas id="wa-preview-canvas" class="doc-preview-canvas" hidden></canvas>
+      </section>
+
+      <!-- 24. Quick Invoice & Receipt PDF Generator -->
+      <section class="card tool-panel" id="panel-invoice" data-title="Invoice & Receipt PDF" hidden>
+        <h2>Quick Invoice &amp; Receipt PDF <span class="pro-badge">NEW</span></h2>
+        <p>Create crisp, unwatermarked Invoices, Payment Receipts, or HRA Rent Receipts locally on your device.</p>
+        <div class="tool-fields">
+          <div>
+            <span style="display:block; color:#d2d0df; font-size:12px; margin-bottom:6px;">Document Mode</span>
+            <div class="pill-toggle-group" id="inv-mode-group">
+              <button type="button" class="pill-toggle active" data-inv-mode="Invoice">Invoice</button>
+              <button type="button" class="pill-toggle" data-inv-mode="Payment Receipt">Payment Receipt</button>
+              <button type="button" class="pill-toggle" data-inv-mode="Rent Receipt (HRA)">Rent Receipt (HRA)</button>
+            </div>
+          </div>
+          <div>
+            <span style="display:block; color:#d2d0df; font-size:12px; margin-bottom:6px;">Currency</span>
+            <div class="pill-toggle-group" id="inv-currency-group">
+              <button type="button" class="pill-toggle active" data-inv-cur="INR">&#8377; INR</button>
+              <button type="button" class="pill-toggle" data-inv-cur="USD">$ USD</button>
+            </div>
+          </div>
+        </div>
+        <div class="tool-fields">
+          <label id="inv-seller-label">Seller / Business Name
+            <input id="inv-seller" type="text" maxlength="80" placeholder="e.g. Sharma Studio / Landlord Name">
+          </label>
+          <label id="inv-client-label">Client / Tenant Name
+            <input id="inv-client" type="text" maxlength="80" placeholder="e.g. Acme Corp / Tenant Name">
+          </label>
+          <label>Date
+            <input id="inv-date" type="date" style="width:100%; min-height:40px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#14141e; color:var(--text);">
+          </label>
+          <label>Reference / Invoice # (optional)
+            <input id="inv-number" type="text" maxlength="32" placeholder="e.g. INV-2026-001">
+          </label>
+        </div>
+        <div class="step-heading">Line Items</div>
+        <div class="invoice-items-list" id="inv-items-list"></div>
+        <div style="margin-top:8px;">
+          <button type="button" class="tool-secondary" id="inv-add-item">+ Add Line Item</button>
+        </div>
+        <div class="tool-fields">
+          <label>Tax / GST % (optional)
+            <input id="inv-tax" type="number" min="0" max="100" step="0.5" value="0" placeholder="0">
+          </label>
+          <label>Notes / Payment Info (optional)
+            <input id="inv-notes" type="text" maxlength="160" placeholder="Thank you for your business!">
+          </label>
+        </div>
+        <div class="invoice-summary-box" id="inv-summary-box">
+          <div class="invoice-summary-row"><span>Subtotal</span><strong id="inv-subtotal-val">&#8377;0.00</strong></div>
+          <div class="invoice-summary-row"><span>Tax / GST (<span id="inv-tax-pct-val">0</span>%)</span><strong id="inv-tax-val">&#8377;0.00</strong></div>
+          <div class="invoice-summary-row total"><span>Total</span><strong id="inv-total-val">&#8377;0.00</strong></div>
+        </div>
+        <div class="tool-actions">
+          <button class="primary-button" id="inv-generate" type="button">Generate PDF</button>
+          <button class="tool-secondary" id="inv-download" type="button" disabled>Download PDF</button>
+          <button class="tool-secondary share-action-btn" id="inv-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <p class="tool-status" id="inv-status" role="status"></p>
+        <canvas id="inv-preview-canvas" class="doc-preview-canvas" hidden></canvas>
+      </section>
+
+      <!-- 25. Text-to-Handwriting Notes PDF Generator -->
+      <section class="card tool-panel" id="panel-notes" data-title="Text → Handwriting Notes PDF" hidden>
+        <h2>Text &rarr; Handwriting Notes PDF <span class="pro-badge">NEW</span></h2>
+        <p>Paste your typed text, pick notebook paper style, ink color, and font size, and export multi-page handwritten-style PDF notes offline.</p>
+        <label class="field">Your Notes Text
+          <textarea id="notes-text" class="notes-textarea" placeholder="Paste or type your study notes, assignment, or letter here..."></textarea>
+        </label>
+        <div class="tool-fields">
+          <label>Paper Style
+            <select id="notes-paper">
+              <option value="ruled" selected>Ruled Notebook</option>
+              <option value="grid">Grid / Graph</option>
+              <option value="plain">Plain Paper</option>
+            </select>
+          </label>
+          <label>Ink Color
+            <select id="notes-ink">
+              <option value="#1a3b8b" selected>Blue Ink</option>
+              <option value="#1c1d24">Black Ink</option>
+            </select>
+          </label>
+          <label>
+            <span class="label-inline">Font Size <strong id="notes-size-label">30 px</strong></span>
+            <input id="notes-size" type="range" min="22" max="44" step="2" value="30">
+          </label>
+        </div>
+        <div class="tool-actions">
+          <button class="primary-button" id="notes-generate" type="button">Render Handwriting PDF</button>
+          <button class="tool-secondary" id="notes-download" type="button" disabled>Download PDF</button>
+          <button class="tool-secondary share-action-btn" id="notes-share" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.7 13.5 15.3 17.5M15.3 6.5 8.7 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Share</button>
+        </div>
+        <p class="tool-status" id="notes-status" role="status"></p>
+        <canvas id="notes-preview-canvas" class="doc-preview-canvas" hidden></canvas>
+      </section>
+
       <!-- 14. Offline QR Code Maker -->
       <section class="card tool-panel" id="panel-qr" data-title="QR Code Maker" hidden>
         <h2>QR Code Maker <span class="pro-badge">OFFLINE</span></h2>
@@ -2454,7 +2654,7 @@
   </main>
 
   <footer class="site-footer shell">
-    <span>TrimDock · Private Video, Photo, PDF &amp; QR Toolkit</span>
+    <span>TrimDock · Private Video, Photo, PDF &amp; QR Toolkit · Works in Airplane Mode — zero server uploads.</span>
     <nav class="footer-links" aria-label="Footer links">
       <a href="#how-it-works">How it works</a>
       <a href="#faq">FAQ</a>
