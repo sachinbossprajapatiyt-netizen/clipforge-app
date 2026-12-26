@@ -25,7 +25,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -243,6 +243,12 @@
       border-radius: 13px;
       color: var(--accent);
       background: rgba(189, 156, 255, .12);
+    }
+    .upload-icon svg {
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
     .drop-title { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text); }
     .drop-copy { margin: 0; color: var(--muted); font-size: 12px; }
@@ -1224,6 +1230,11 @@
       background: var(--surface);
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68);
       overflow: hidden;
+      font-family: "DM Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", "Mangal", sans-serif;
+    }
+    .td-chat-panel button,
+    .td-chat-panel input {
+      font-family: inherit;
     }
     @media (max-width: 600px) {
       .td-chat-sheet { padding: 0; justify-content: center; }
@@ -1255,7 +1266,13 @@
       gap: 6px;
       margin-top: 9px;
     }
-    .td-pill-row { display: flex; flex-wrap: wrap; gap: 4px; }
+    .td-pill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .td-voice-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-right: 2px;
+    }
     .td-mini-chip {
       padding: 4px 8px;
       border: 1px solid var(--line);
@@ -1274,7 +1291,8 @@
     .td-chat-messages {
       flex: 1;
       overflow-y: auto;
-      padding: 12px;
+      padding: 12px 12px 24px;
+      scroll-behavior: smooth;
       display: flex;
       flex-direction: column;
       gap: 9px;
@@ -1331,9 +1349,12 @@
       gap: 6px;
       padding: 7px 12px;
       overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
       border-top: 1px solid var(--line);
       background: rgba(20, 20, 30, 0.9);
     }
+    .td-chat-chips::-webkit-scrollbar { display: none; }
     .td-quick-chip {
       flex: 0 0 auto;
       padding: 5px 10px;
@@ -2800,6 +2821,7 @@
             <button type="button" class="td-mini-chip" data-lang="es">ES</button>
           </div>
           <div class="td-pill-row" id="td-voice-pills" role="group" aria-label="Voice">
+            <span class="td-voice-label">Voice:</span>
             <button type="button" class="td-mini-chip" data-voice="male">Male</button>
             <button type="button" class="td-mini-chip" data-voice="female">Female</button>
             <button type="button" class="td-mini-chip active" data-voice="off">Off</button>

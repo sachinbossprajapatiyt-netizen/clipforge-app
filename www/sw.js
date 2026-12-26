@@ -1,4 +1,4 @@
-const CACHE_NAME = "trimdock-v17";
+const CACHE_NAME = "trimdock-v18";
 const APP_SHELL = [
   "./",
   "./index.html",

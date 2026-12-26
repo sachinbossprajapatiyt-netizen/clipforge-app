@@ -3,7 +3,7 @@
   if (window.__TRIMDOCK_SELFTEST_LOADED__) return;
   window.__TRIMDOCK_SELFTEST_LOADED__ = true;
 
-  const VERSION = "v3.8.2";
+  const VERSION = "v3.8.3";
   const $ = (id) => document.getElementById(id);
 
   function formatBytes(n) {
@@ -353,7 +353,7 @@
       await recordCheck("Tool: Handwriting PDF", async () => {
         const txt = $("notes-text");
         if (!txt) throw new Error("#notes-text not found");
-        if (!txt.value.trim()) txt.value = "TrimDock v3.8.2 Self-Test\nHandwriting PDF check.";
+        if (!txt.value.trim()) txt.value = "TrimDock v3.8.3 Self-Test\nHandwriting PDF check.";
         const gen = $("notes-generate");
         if (!gen) throw new Error("#notes-generate not found");
         gen.click();

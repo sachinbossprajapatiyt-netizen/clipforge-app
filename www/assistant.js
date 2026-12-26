@@ -98,7 +98,7 @@
     const tool = fbTool ? fbTool.value : "General App";
     const msg = (fbMessage && fbMessage.value.trim()) || "(No additional message)";
     const subject = `[TrimDock Feedback] ${stars} - ${type} - ${tool}`;
-    const body = `Rating: ${stars} (${selectedStars || 5}/5)\nType: ${type}\nTool: ${tool}\nApp: TrimDock v3.8.2\n\nMessage:\n${msg}`;
+    const body = `Rating: ${stars} (${selectedStars || 5}/5)\nType: ${type}\nTool: ${tool}\nApp: TrimDock v3.8.3\n\nMessage:\n${msg}`;
     return { subject, body };
   }
 
@@ -162,7 +162,7 @@
   let currentVoice = loadPref("chat_voice", "off");
   if (!["male", "female", "off"].includes(currentVoice)) currentVoice = "off";
   let closingIdx = 0;
-  let guideCount = 0;
+  let complaintIdx = 0;
   let fallbackIdx = 0;
   let lastBotText = "";
 
@@ -206,15 +206,29 @@
       identity: () => `Main TrimDock Assistant hoon — 100% offline helper! 🔒 Koi server nahi, zero upload — aapke phone par hi 24 Video, Photo, PDF aur QR tools chalata hoon.`,
       whatsNew: () => `TrimDock ke newest offline tools:\n• Privacy/ID: EXIF Scrubber, PDF/KYC Redactor, Passport Grid, ID Card PDF\n• Docs: WhatsApp Chat PDF, Quick Invoice/Receipt, Notes PDF, Dark→Light PDF\n• Creators/Media: Batch Image Resizer, Screenshot Beautifier, Video Contact Sheet, Carousel Splitter, Coloring Page, Video/Wi-Fi/UPI QR\nNeeche tap karke turant kholo! ✨`,
       allTools: () => `TrimDock mein total 24 offline tools hain:\n• Video (7): Splitter, Range Cut, Speed/Mute/Audio, Frame Grabber, Resize/Rotate, Video→GIF, Contact Sheet\n• Photo & PDF (16): KB Compressor, Converter, Cropper, Thumbnail/Watermark, Image→PDF, Passport Grid, EXIF Scrubber, KYC Redactor, Screenshot Beautifier, ID Card PDF, Dark→Light PDF, Coloring Page, Carousel Splitter, WhatsApp→PDF, Invoice/Receipt PDF, Handwriting Notes PDF\n• Utilities (1): Offline QR Maker (URL, Video, Wi-Fi, vCard, UPI)`,
-      complaint: () => `Arre sorry yaar! 😅 Lagta hai main aapki baat sahi se samajh nahi ${g("paaya", "paayi")}. Koi tension nahi — neeche se direct option chuno ya batao kya improve karein! 💙`,
+      complaint: () => `Main ek 100% offline assistant hoon — bahar ke sawalon ka jawab nahi de ${g("sakta", "sakti")}, bas TrimDock ke tools mein thodi help kar ${g("sakta hoon", "sakti hoon")}. Agar aapko kisi tool mein error/problem aa rahi hai ya koi suggestion chahiye, toh screenshot ke saath Feedback mein bhej do — aapka feedback zaroor note kiya jayega! 😊 Aapke support aur share ke saath jaldi aur bada AI upgrade aayega!`,
+      complaints: [
+        () => `Main ek 100% offline assistant hoon — bahar ke sawalon ka jawab nahi de ${g("sakta", "sakti")}, bas TrimDock ke tools mein thodi help kar ${g("sakta hoon", "sakti hoon")}. Agar aapko kisi tool mein error/problem aa rahi hai ya koi suggestion chahiye, toh screenshot ke saath Feedback mein bhej do — aapka feedback zaroor note kiya jayega! 😊 Aapke support aur share ke saath jaldi aur bada AI upgrade aayega!`,
+        () => `Maaf karna yaar! 😅 Main bina internet ke sirf TrimDock ke 24 tools mein help kar ${g("sakta hoon", "sakti hoon")}. Agar kuch boring laga ya koi error aaya ho, toh screenshot ke saath Feedback mein bhej dena — hum zaroor improve karenge! 🙏`,
+        () => `Samajh nahi aaya toh koi baat nahi! 💙 Main ek chhota offline guide hoon — bahar ke sawal nahi, sirf Photo/Video/PDF tools mein help kar ${g("sakta hoon", "sakti hoon")}. Aapke support aur share se hi jaldi bada AI upgrade aayega! 🚀`
+      ],
       complaintBtnAll: "All Tools",
       complaintBtnNew: "What's New",
       complaintBtnRate: "Rate & Suggest",
+      complaintBtnShare: "Share App",
+      howToUse: () => `TrimDock use karna bilkul aasan hai (100% offline):\n1. Tool card par tap karo → apne phone se file chuno (koi internet upload nahi hota).\n2. Setting ya button dabao → file seedha phone mein save/download ho jayegi!\n\nAccepted Formats:\n• Photos: JPG, PNG, WebP\n• Docs: PDF\n• Chat: WhatsApp .ZIP / .TXT\n• Video: MP4, WebM`,
+      closingCard: () => `Thanks for visiting! Have a good day 😊 Agar TrimDock achha laga ho toh rating de dena aur doston ko share bhi kar dena 😄 — aapke support se hi jaldi aur bada AI upgrade aayega!`,
+      emojis: {
+        playful: () => `Hehe 😜 Full masti mood mein ho! Batao aaj kaun-si photo ya video edit karein?`,
+        sad: () => `Arre kya hua? 😔 Sab theek ho jayega! Thoda break lo, aur kuch edit karna ho toh main yahin hoon. 💙`,
+        happy: () => `Wah! 😊 Aapki smile dekh kar achha laga! Batao aaj kis tool se start karein? ✨`,
+        thumbs: () => `Ekdum mast! 👍 Jab bhi video, photo ya PDF edit karna ho, bas bol dena!`,
+        other: () => `😄 Cute emoji! Main ek 100% offline assistant hoon — batao aaj TrimDock ke kis tool mein help karoon?`
+      },
       fallbacks: [
-        () => `Main aapki video split, photo KB compress, PDF merge ya Video QR banane mein madad kar ${g("sakta hoon", "sakti hoon")}! Neeche chips tap karo ya likho. 😊`,
-        () => `Samajh nahi aaya? Koi baat nahi! Aap "All Tools", "Photo 50 KB" ya "WhatsApp PDF" likh kar bhi try kar sakte ho. ✨`,
-        () => `Main 24 offline tools chala ${g("sakta hoon", "sakti hoon")} — bas batao photo edit karni hai, video cut karna hai ya PDF banana hai? 🎬`,
-        () => `Tip: "Naya kya hai" ya "All Tools" likho to main saare tools ek saath dikha ${g("dunga", "dungi")}! 🚀`
+        () => `Main ek 100% offline assistant hoon — bahar ke sawalon ka jawab nahi de ${g("sakta", "sakti")}, bas TrimDock ke tools mein thodi help kar ${g("sakta hoon", "sakti hoon")}. Agar aapko kisi tool mein error/problem aa rahi hai ya koi suggestion chahiye, toh screenshot ke saath Feedback mein bhej do — aapka feedback zaroor note kiya jayega! 😊 Aapke support aur share ke saath jaldi aur bada AI upgrade aayega!`,
+        () => `Yeh sawal mere offline scope se bahar hai 😅 Main sirf TrimDock ke 24 Photo, Video, PDF & QR tools mein help kar ${g("sakta hoon", "sakti hoon")}. Koi bug ya suggestion ho toh Feedback mein zaroor bhejna! 💙`,
+        () => `Main bina internet ke chalta hoon, isliye bahar ke sawalon ka jawab nahi de ${g("sakta", "sakti")} 🙏 Neeche "All Tools" dekh lo ya Feedback mein apna suggestion bhejo — aapke support se jaldi bada AI upgrade aayega! 🚀`
       ],
       fallback: () => `Main aapki video split, photo KB compress, PDF merge, mute/trim ya Video QR banane mein madad kar ${g("sakta hoon", "sakti hoon")}! Neeche chips tap karo ya likho. 😊`,
       casual: {
@@ -236,7 +250,7 @@
         bored: () => `Bore ho rahe ho? 😅 Chalo apni kisi photo ko Coloring Page ya Screenshot Beautifier mein daal kar cool art banate hain! 🎨`,
         hungry: () => `Chai-samosa break le lo! ☕ Main toh sirf bytes aur pixels khata hoon, aap kuch tasty khao!`,
         music: () => `Gaana toh main nahi ga ${g("sakta", "sakti")}, par video se audio extract ya speed change zaroor kar ${g("sakta hoon", "sakti hoon")}! 🎵`,
-        age: () => `Meri umar har update ke saath nayi hoti hai! Abhi main v3.8.2 par hoon aur super fresh hoon! ✨`,
+        age: () => `Meri umar har update ke saath nayi hoti hai! Abhi main v3.8.3 par hoon aur super fresh hoon! ✨`,
         gender: () => `Upar Voice toggle mein Male, Female ya Off — jo pasand ho wo choose kar sakte ho! 🎙️`,
         botOrHuman: () => `Main ek 100% offline smart assistant hoon — insaan nahi, par dost jaisa help zaroor ${g("karta hoon", "karti hoon")}! 🤖`,
         creator: () => `Mujhe Sachin Prajapati ne banaya hai — taaki sab log bina internet aur bina ads ke free mein edit kar sakein! 🛠️`,
@@ -267,7 +281,7 @@
         missYou: () => `Arre main toh hamesha yahin aapke phone mein ${g("hoon", "hoon")}! Kabhi bhi yaad karo, turant hazir! 😊`,
         loveYou: () => `Aww shukriya! 💙 Dost ho aap mere — chalo milkar kuch mast banate hain!`,
         motivation: () => `Thak gaye? Thoda break lo, paani piyo! 💧 Phir fresh mood se kaam karenge — you got this! 💪`,
-        version: () => `Abhi TrimDock v3.8.2 chal raha hai — naye offline tools, smarter assistant aur hidden diagnostics ke saath! 🚀`,
+        version: () => `Abhi TrimDock v3.8.3 chal raha hai — naye offline tools, smarter assistant aur hidden diagnostics ke saath! 🚀`,
         weather: () => `Mausam kaisa bhi ho — dhoop, baarish ya network gayab — TrimDock offline hamesha kaam karega! ☔`
       },
       openFolderBtn: "Folder Kholo & File Chuno",
@@ -321,15 +335,29 @@
       identity: () => "I'm TrimDock Assistant — a 100% offline helper! 🔒 No server, zero uploads — I run 24 Video, Photo, PDF & QR tools right on your device.",
       whatsNew: () => "Here's what's new in TrimDock:\n• Privacy/ID: EXIF Scrubber, PDF/KYC Redactor, Passport Grid, ID Card PDF\n• Docs: WhatsApp Chat PDF, Quick Invoice/Receipt, Notes PDF, Dark→Light PDF\n• Creators/Media: Batch Image Resizer, Screenshot Beautifier, Video Contact Sheet, Carousel Splitter, Coloring Page, Video/Wi-Fi/UPI QR\nTap any chip below to open! ✨",
       allTools: () => "TrimDock has 24 active offline tools:\n• Video (7): Splitter, Range Cut, Speed/Mute/Audio, Frame Grabber, Resize/Rotate, Video→GIF, Contact Sheet\n• Photo & PDF (16): KB Compressor, Converter, Cropper, Thumbnail/Watermark, Image→PDF, Passport Grid, EXIF Scrubber, KYC Redactor, Screenshot Beautifier, ID Card PDF, Dark→Light PDF, Coloring Page, Carousel Splitter, WhatsApp→PDF, Invoice/Receipt PDF, Handwriting Notes PDF\n• Utilities (1): Offline QR Maker (URL, Video, Wi-Fi, vCard, UPI)",
-      complaint: () => "Sorry about that! 😅 Looks like I missed the mark. No worries — pick a quick option below or tell us what to improve! 💙",
+      complaint: () => "I'm a 100% offline assistant — I can't answer outside questions, I can only help a bit with TrimDock's tools. If you're facing an error in any tool or have a suggestion, please send it with a screenshot in Feedback — your feedback will definitely be noted! 😊 With your support and shares, a bigger AI upgrade is coming soon!",
+      complaints: [
+        () => "I'm a 100% offline assistant — I can't answer outside questions, I can only help a bit with TrimDock's tools. If you're facing an error in any tool or have a suggestion, please send it with a screenshot in Feedback — your feedback will definitely be noted! 😊 With your support and shares, a bigger AI upgrade is coming soon!",
+        () => "Sorry about that! 😅 Since I work 100% offline, I can only guide you through TrimDock's 24 tools. If something felt boring or buggy, send a screenshot via Feedback — we'll fix it! 🙏",
+        () => "No worries! 💙 I'm a lightweight offline guide for TrimDock's Photo, Video, PDF & QR tools. Your support and shares help us bring a bigger AI upgrade soon! 🚀"
+      ],
       complaintBtnAll: "All Tools",
       complaintBtnNew: "What's New",
       complaintBtnRate: "Rate & Suggest",
+      complaintBtnShare: "Share App",
+      howToUse: () => "Using TrimDock is super easy (100% offline):\n1. Tap a tool card → pick a file from your phone (zero internet upload).\n2. Adjust settings or tap the action button → save/download directly to your device!\n\nAccepted Formats:\n• Photos: JPG, PNG, WebP\n• Docs: PDF\n• Chat: WhatsApp .ZIP / .TXT\n• Video: MP4, WebM",
+      closingCard: () => "Thanks for visiting! Have a good day 😊 If you liked TrimDock, please leave a rating and share it with friends 😄 — your support helps bring a bigger AI upgrade soon!",
+      emojis: {
+        playful: () => "Hehe 😜 Feeling playful! Which photo or video should we edit today?",
+        sad: () => "Aww, what happened? 😔 Everything will be okay! Take a breather — I'm right here whenever you need an edit. 💙",
+        happy: () => "Yay! 😊 Love the good vibes! Which tool should we open today? ✨",
+        thumbs: () => "Awesome! 👍 Ready whenever you want to edit a photo, video, or PDF!",
+        other: () => "😄 Nice emoji! I'm a 100% offline assistant — tell me which TrimDock tool you'd like to use!"
+      },
       fallbacks: [
-        () => "I can help you compress photos to KB, split/mute/trim videos, merge PDFs, or make Video QRs — all 100% offline! Tap a chip below. 😊",
-        () => "Didn't quite catch that! Try typing \"All Tools\", \"Photo 50 KB\", or \"WhatsApp PDF\" and I'll open it right away. ✨",
-        () => "I run 24 offline tools right on your device — tell me if you need to edit a photo, cut a video, or build a PDF! 🎬",
-        () => "Tip: Ask \"What's New\" or \"All Tools\" to see everything TrimDock can do offline! 🚀"
+        () => "I'm a 100% offline assistant — I can't answer outside questions, I can only help a bit with TrimDock's tools. If you're facing an error in any tool or have a suggestion, please send it with a screenshot in Feedback — your feedback will definitely be noted! 😊 With your support and shares, a bigger AI upgrade is coming soon!",
+        () => "That's outside my offline scope 😅 I can only help with TrimDock's 24 Photo, Video, PDF & QR tools. Feel free to send any bug or suggestion in Feedback! 💙",
+        () => "I run completely offline without internet, so I can't answer general outside questions 🙏 Tap \"All Tools\" below or share your ideas in Feedback — your support brings a bigger AI upgrade soon! 🚀"
       ],
       fallback: () => "I can help you compress photos to KB, split/mute/trim videos, merge PDFs, or make Video QRs — all 100% offline! Tap a chip below. 😊",
       casual: {
@@ -351,7 +379,7 @@
         bored: () => "Bored? 😅 Try turning a favorite photo into a Coloring Page or a sleek mockup in Screenshot Beautifier! 🎨",
         hungry: () => "Go grab a snack or coffee! ☕ I run on pure JavaScript, you need real fuel!",
         music: () => "I can't sing, but I can extract audio or change video speed for your clips! 🎵",
-        age: () => "I get a fresh upgrade with every release — right now I'm running on TrimDock v3.8.2! ✨",
+        age: () => "I get a fresh upgrade with every release — right now I'm running on TrimDock v3.8.3! ✨",
         gender: () => "You can pick Male, Female, or Off in the Voice bar at the top! 🎙️",
         botOrHuman: () => "I'm a 100% offline assistant — not human, just a friendly local helper! 🤖",
         creator: () => "TrimDock is built by Sachin Prajapati so everyone can edit videos, photos, and PDFs free & offline! 🛠️",
@@ -382,7 +410,7 @@
         missYou: () => "I'm always right here on your device whenever you need me! 😊",
         loveYou: () => "Aww, thank you! 💙 Let's make something awesome together!",
         motivation: () => "Feeling tired? Take a quick breather and hydrate! 💧 Then come back fresh — you've got this! 💪",
-        version: () => "You're on TrimDock v3.8.2 — featuring upgraded assistant replies and hidden #selftest diagnostics! 🚀",
+        version: () => "You're on TrimDock v3.8.3 — featuring upgraded assistant replies and hidden #selftest diagnostics! 🚀",
         weather: () => "Rain, shine, or zero signal — TrimDock works offline in every weather! ☔"
       },
       openFolderBtn: "Open Folder & Select File",
@@ -436,15 +464,29 @@
       identity: () => "मैं TrimDock Assistant हूँ — 100% ऑफलाइन हेल्पर! 🔒 कोई सर्वर नहीं, ज़ीरो अपलोड — आपके फोन पर ही 24 Video, Photo, PDF और QR टूल्स चलाता हूँ।",
       whatsNew: () => "TrimDock के नए ऑफलाइन टूल्स:\n• प्राइवेसी/ID: EXIF Scrubber, PDF/KYC Redactor, Passport Grid, ID Card PDF\n• डॉक्स: WhatsApp Chat PDF, Quick Invoice/Receipt, Notes PDF, Dark→Light PDF\n• क्रिएटर्स/मीडिया: Batch Image Resizer, Screenshot Beautifier, Video Contact Sheet, Carousel Splitter, Coloring Page, Video/Wi-Fi/UPI QR\nतुरंत खोलने के लिए नीचे टैप करें! ✨",
       allTools: () => "TrimDock में कुल 24 ऑफलाइन टूल्स हैं:\n• Video (7): Splitter, Range Cut, Speed/Mute/Audio, Frame Grabber, Resize/Rotate, Video→GIF, Contact Sheet\n• Photo & PDF (16): KB Compressor, Converter, Cropper, Thumbnail/Watermark, Image→PDF, Passport Grid, EXIF Scrubber, KYC Redactor, Screenshot Beautifier, ID Card PDF, Dark→Light PDF, Coloring Page, Carousel Splitter, WhatsApp→PDF, Invoice/Receipt PDF, Handwriting Notes PDF\n• Utilities (1): Offline QR Maker",
-      complaint: () => `माफ़ कीजिए! 😅 लगता है मैं आपकी बात सही से समझ नहीं ${g("पाया", "पायी")}। कोई बात नहीं — नीचे दिए आसान बटन चुनें या सुझाव भेजें! 💙`,
+      complaint: () => `मैं एक 100% ऑफलाइन असिस्टेंट हूँ — बाहर के सवालों का जवाब नहीं दे ${g("सकता", "सकती")}, बस TrimDock के टूल्स में थोड़ी मदद कर ${g("सकता हूँ", "सकती हूँ")}। अगर आपको किसी टूल में एरर या समस्या आ रही है या कोई सुझाव है, तो स्क्रीनशॉट के साथ Feedback में भेज दें — आपका फीडबैक ज़रूर नोट किया जाएगा! 😊 आपके सपोर्ट और शेयर से जल्द ही बड़ा AI अपग्रेड आएगा!`,
+      complaints: [
+        () => `मैं एक 100% ऑफलाइन असिस्टेंट हूँ — बाहर के सवालों का जवाब नहीं दे ${g("सकता", "सकती")}, बस TrimDock के टूल्स में थोड़ी मदद कर ${g("सकता हूँ", "सकती हूँ")}। अगर आपको किसी टूल में एरर या समस्या आ रही है या कोई सुझाव है, तो स्क्रीनशॉट के साथ Feedback में भेज दें — आपका फीडबैक ज़रूर नोट किया जाएगा! 😊 आपके सपोर्ट और शेयर से जल्द ही बड़ा AI अपग्रेड आएगा!`,
+        () => `माफ़ कीजिए! 😅 मैं बिना इंटरनेट के सिर्फ़ TrimDock के 24 टूल्स में मदद कर ${g("सकता हूँ", "सकती हूँ")}। अगर कोई दिक्कत या बोरियत लगी हो, तो स्क्रीनशॉट के साथ Feedback में भेज दें — हम ज़रूर सुधार करेंगे! 🙏`,
+        () => `कोई बात नहीं! 💙 मैं एक छोटा ऑफलाइन गाइड हूँ — बाहर के सवाल नहीं, सिर्फ़ Photo/Video/PDF टूल्स में मदद कर ${g("सकता हूँ", "सकती हूँ")}। आपके सपोर्ट और शेयर से ही जल्द बड़ा AI अपग्रेड आएगा! 🚀`
+      ],
       complaintBtnAll: "सभी टूल्स",
       complaintBtnNew: "नया क्या है",
       complaintBtnRate: "रेट और सुझाव",
+      complaintBtnShare: "ऐप शेयर करें",
+      howToUse: () => "TrimDock इस्तेमाल करना बहुत आसान है (100% ऑफलाइन):\n1. टूल कार्ड पर टैप करें → फोन से फाइल चुनें (कोई इंटरनेट अपलोड नहीं होता)।\n2. सेटिंग या बटन दबाएं → फाइल सीधे फोन में सेव/डाउनलोड हो जाएगी!\n\nस्वीकृत फॉर्मेट (Accepted Formats):\n• फोटो: JPG, PNG, WebP\n• डॉक्स: PDF\n• चैट: WhatsApp .ZIP / .TXT\n• वीडियो: MP4, WebM",
+      closingCard: () => "आने के लिए धन्यवाद! आपका दिन शुभ हो 😊 अगर TrimDock अच्छा लगा हो तो रेटिंग दें और दोस्तों को शेयर भी करें 😄 — आपके सपोर्ट से ही जल्द बड़ा AI अपग्रेड आएगा!",
+      emojis: {
+        playful: () => "हेहे 😜 आज पूरे मस्ती मूड में हैं! बताइए कौन-सी फोटो या वीडियो एडिट करें?",
+        sad: () => "अरे क्या हुआ? 😔 सब ठीक हो जाएगा! थोड़ा आराम कीजिए — जब भी एडिट करना हो मैं यहीं हूँ। 💙",
+        happy: () => "वाह! 😊 आपकी मुस्कान देखकर अच्छा लगा! आज किस टूल से शुरुआत करें? ✨",
+        thumbs: () => "बिल्कुल बढ़िया! 👍 जब भी वीडियो, फोटो या PDF एडिट करना हो, बस बता दीजिए!",
+        other: () => "😄 बढ़िया इमोजी! मैं 100% ऑफलाइन असिस्टेंट हूँ — बताइए TrimDock के किस टूल में मदद करूँ?"
+      },
       fallbacks: [
-        () => `मैं आपकी फोटो KB कंप्रेस, वीडियो स्प्लिट/म्यूट, PDF मर्ज या Video QR बनाने में मदद कर ${g("सकता हूँ", "सकती हूँ")}! नीचे दिए चिप्स दबाएं। 😊`,
-        () => `यह बात समझ नहीं आई! आप "सभी टूल्स", "फोटो 50 KB" या "WhatsApp PDF" लिखकर ट्राई कर सकते हैं। ✨`,
-        () => `मेरे पास 24 ऑफलाइन टूल्स हैं — बस बताइए फोटो एडिट करनी है, वीडियो काटना है या PDF बनाना है? 🎬`,
-        () => `टिप: "नया क्या है" या "सभी टूल्स" लिखें, मैं सारे टूल्स की लिस्ट दिखा ${g("दूँगा", "दूँगी")}! 🚀`
+        () => `मैं एक 100% ऑफलाइन असिस्टेंट हूँ — बाहर के सवालों का जवाब नहीं दे ${g("सकता", "सकती")}, बस TrimDock के टूल्स में थोड़ी मदद कर ${g("सकता हूँ", "सकती हूँ")}। अगर आपको किसी टूल में एरर या समस्या आ रही है या कोई सुझाव है, तो स्क्रीनशॉट के साथ Feedback में भेज दें — आपका फीडबैक ज़रूर नोट किया जाएगा! 😊 आपके सपोर्ट और शेयर से जल्द ही बड़ा AI अपग्रेड आएगा!`,
+        () => `यह सवाल मेरे ऑफलाइन दायरे से बाहर है 😅 मैं सिर्फ़ TrimDock के 24 Photo, Video, PDF और QR टूल्स में मदद कर ${g("सकता हूँ", "सकती हूँ")}। कोई बग या सुझाव हो तो Feedback में ज़रूर भेजें! 💙`,
+        () => `मैं बिना इंटरनेट के चलता हूँ, इसलिए बाहर के सवालों का जवाब नहीं दे ${g("सकता", "सकती")} 🙏 नीचे "सभी टूल्स" देखें या Feedback में सुझाव भेजें — आपके सपोर्ट से जल्द बड़ा AI अपग्रेड आएगा! 🚀`
       ],
       fallback: () => `मैं आपकी फोटो KB कंप्रेस, वीडियो स्प्लिट/म्यूट, PDF मर्ज या Video QR बनाने में मदद कर ${g("सकता हूँ", "सकती हूँ")}! नीचे दिए चिप्स दबाएं। 😊`,
       casual: {
@@ -466,7 +508,7 @@
         bored: () => "बोर हो रहे हैं? 😅 अपनी किसी फोटो को Coloring Page या Screenshot Beautifier में डालकर मज़ेदार आर्ट बनाएं! 🎨",
         hungry: () => "चाय-नाश्ता कर लीजिए! ☕ मैं तो बस कोड और पिक्सल पर चलता हूँ, आपको असली एनर्जी चाहिए!",
         music: () => `गाना तो नहीं गा ${g("सकता", "सकती")}, पर वीडियो से ऑडियो निकालना या स्पीड बदलना ज़रूर कर ${g("सकता हूँ", "सकती हूँ")}! 🎵`,
-        age: () => "हर अपडेट के साथ मैं नया होता हूँ! अभी मैं v3.8.2 पर हूँ और बिल्कुल फ्रेश हूँ! ✨",
+        age: () => "हर अपडेट के साथ मैं नया होता हूँ! अभी मैं v3.8.3 पर हूँ और बिल्कुल फ्रेश हूँ! ✨",
         gender: () => "ऊपर Voice बटन से Male, Female या Off — जो पसंद हो चुन सकते हैं! 🎙️",
         botOrHuman: () => "मैं 100% ऑफलाइन स्मार्ट असिस्टेंट हूँ — इंसान नहीं, लेकिन दोस्त की तरह मदद ज़रूर करता हूँ! 🤖",
         creator: () => "मुझे Sachin Prajapati ने बनाया है — ताकि सब लोग बिना इंटरनेट और बिना विज्ञापन के मुफ्त में एडिट कर सकें! 🛠️",
@@ -497,7 +539,7 @@
         missYou: () => "मैं तो हमेशा यहीं आपके फोन में हूँ! जब चाहें बात कर सकते हैं! 😊",
         loveYou: () => "बहुत धन्यवाद! 💙 चलिए मिलकर कुछ बढ़िया एडिट करते हैं!",
         motivation: () => "थक गए हैं? थोड़ा आराम करें और पानी पिएं! 💧 फिर नई ऊर्जा से शुरू करें! 💪",
-        version: () => "अभी TrimDock v3.8.2 चल रहा है — नए ऑफलाइन टूल्स और स्मार्ट असिस्टेंट के साथ! 🚀",
+        version: () => "अभी TrimDock v3.8.3 चल रहा है — नए ऑफलाइन टूल्स और स्मार्ट असिस्टेंट के साथ! 🚀",
         weather: () => "मौसम कैसा भी हो — धूप, बारिश या नेटवर्क न हो — TrimDock ऑफलाइन हमेशा काम करेगा! ☔"
       },
       openFolderBtn: "फोल्डर खोलें व फाइल चुनें",
@@ -551,15 +593,29 @@
       identity: () => "मी TrimDock Assistant आहे — 100% ऑफलाइन मदतनीस! 🔒 कोणताही सर्व्हर नाही, झिरो अपलोड — तुमच्या फोनवरच २४ Video, Photo, PDF आणि QR टूल्स चालवतो.",
       whatsNew: () => "TrimDock मधील नवीन ऑफलाइन टूल्स:\n• प्रायव्हसी/ID: EXIF Scrubber, PDF/KYC Redactor, Passport Grid, ID Card PDF\n• डॉक्स: WhatsApp Chat PDF, Quick Invoice/Receipt, Notes PDF, Dark→Light PDF\n• क्रिएटर्स/मीडिया: Batch Image Resizer, Screenshot Beautifier, Video Contact Sheet, Carousel Splitter, Coloring Page, Video/Wi-Fi/UPI QR\nलगेच उघडण्यासाठी खाली टॅप करा! ✨",
       allTools: () => "TrimDock मध्ये एकूण 24 ऑफलाइन टूल्स आहेत:\n• Video (7): Splitter, Range Cut, Speed/Mute/Audio, Frame Grabber, Resize/Rotate, Video→GIF, Contact Sheet\n• Photo & PDF (16): KB Compressor, Converter, Cropper, Thumbnail/Watermark, Image→PDF, Passport Grid, EXIF Scrubber, KYC Redactor, Screenshot Beautifier, ID Card PDF, Dark→Light PDF, Coloring Page, Carousel Splitter, WhatsApp→PDF, Invoice/Receipt PDF, Handwriting Notes PDF\n• Utilities (1): Offline QR Maker",
-      complaint: () => "माफ करा! 😅 कदाचित मला तुमचे म्हणणे नीट समजले नाही. काही हरकत नाही — खालील पर्याय निवडा किंवा तुमची सूचना पाठवा! 💙",
+      complaint: () => "मी एक 100% ऑफलाइन असिस्टंट आहे — बाहेरील प्रश्नांची उत्तरे देऊ शकत नाही, फक्त TrimDock च्या टूल्समध्ये थोडी मदत करू शकते. जर तुम्हाला कोणत्याही टूलमध्ये एरर/अडचण येत असेल किंवा काही सूचना द्यायची असेल, तर स्क्रीनशॉटसह Feedback मध्ये पाठवा — तुमचा फीडबॅक नक्की नोंदवला जाईल! 😊 तुमच्या सपोर्ट आणि शेअरमुळेच लवकरच मोठे AI अपग्रेड येईल!",
+      complaints: [
+        () => "मी एक 100% ऑफलाइन असिस्टंट आहे — बाहेरील प्रश्नांची उत्तरे देऊ शकत नाही, फक्त TrimDock च्या टूल्समध्ये थोडी मदत करू शकते. जर तुम्हाला कोणत्याही टूलमध्ये एरर/अडचण येत असेल किंवा काही सूचना द्यायची असेल, तर स्क्रीनशॉटसह Feedback मध्ये पाठवा — तुमचा फीडबॅक नक्की नोंदवला जाईल! 😊 तुमच्या सपोर्ट आणि शेअरमुळेच लवकरच मोठे AI अपग्रेड येईल!",
+        () => "माफ करा! 😅 मी इंटरनेटशिवाय फक्त TrimDock च्या 24 टूल्समध्ये मदत करू शकतो. काही अडचण किंवा बोरिंग वाटले असल्यास स्क्रीनशॉटसह Feedback मध्ये पाठवा — आम्ही नक्की सुधारणा करू! 🙏",
+        () => "काही हरकत नाही! 💙 मी एक छोटा ऑफलाइन गाईड आहे — बाहेरील प्रश्न नाही, फक्त Photo/Video/PDF टूल्समध्ये मदत करू शकतो. तुमच्या सपोर्ट आणि शेअरमुळे लवकरच मोठे AI अपग्रेड येईल! 🚀"
+      ],
       complaintBtnAll: "सर्व टूल्स",
       complaintBtnNew: "नवीन काय आहे",
       complaintBtnRate: "रेट व सूचना",
+      complaintBtnShare: "अॅप शेअर करा",
+      howToUse: () => "TrimDock वापरणे खूप सोपे आहे (100% ऑफलाइन):\n1. टूल कार्डवर टॅप करा → फोनमधून फाइल निवडा (इंटरनेट अपलोड होत नाही).\n2. सेटिंग किंवा बटण दाबा → फाइल थेट फोनमध्ये सेव्ह/डाउनलोड होईल!\n\nस्वीकृत फॉरमॅट्स (Accepted Formats):\n• फोटो: JPG, PNG, WebP\n• डॉक्स: PDF\n• चॅट: WhatsApp .ZIP / .TXT\n• व्हिडिओ: MP4, WebM",
+      closingCard: () => "भेट दिल्याबद्दल धन्यवाद! तुमचा दिवस शुभ जावो 😊 जर TrimDock आवडले असेल तर रेटिंग द्या आणि मित्रांना शेअरही करा 😄 — तुमच्या सपोर्टमुळेच लवकरच मोठे AI अपग्रेड येईल!",
+      emojis: {
+        playful: () => "हेहे 😜 आज मस्त मूडमध्ये आहात! सांगा आज कोणता फोटो किंवा व्हिडिओ एडिट करायचा?",
+        sad: () => "अरे काय झाले? 😔 सर्व काही ठीक होईल! थोडा ब्रेक घ्या — एडिटसाठी मी इथेच आहे. 💙",
+        happy: () => "वा! 😊 तुमचे हसू पाहून छान वाटले! आज कोणत्या टूलने सुरुवात करूया? ✨",
+        thumbs: () => "एकदम भारी! 👍 जेव्हा व्हिडिओ, फोटो किंवा PDF एडिट करायची असेल तेव्हा सांगा!",
+        other: () => "😄 छान इमोजी! मी 100% ऑफलाइन असिस्टंट आहे — सांगा TrimDock च्या कोणत्या टूलमध्ये मदत करू?"
+      },
       fallbacks: [
-        () => "मी तुम्हाला फोटो KB कंप्रेस, व्हिडिओ स्प्लिट/म्यूट, PDF मर्ज किंवा Video QR बनवण्यात मदत करू शकतो! खालील चिप्स वापरा. 😊",
-        () => "मला हे समजले नाही! तुम्ही \"सर्व टूल्स\", \"फोटो 50 KB\" किंवा \"WhatsApp PDF\" असे लिहून पाहू शकता. ✨",
-        () => "माझ्याकडे 24 ऑफलाइन टूल्स आहेत — फोटो एडिट करायचा आहे, व्हिडिओ कापायचा आहे की PDF बनवायची आहे? 🎬",
-        () => "टीप: \"नवीन काय आहे\" किंवा \"सर्व टूल्स\" लिहा, मी सर्व टूल्सची यादी दाखवेन! 🚀"
+        () => "मी एक 100% ऑफलाइन असिस्टंट आहे — बाहेरील प्रश्नांची उत्तरे देऊ शकत नाही, फक्त TrimDock च्या टूल्समध्ये थोडी मदत करू शकते. जर तुम्हाला कोणत्याही टूलमध्ये एरर/अडचण येत असेल किंवा काही सूचना द्यायची असेल, तर स्क्रीनशॉटसह Feedback मध्ये पाठवा — तुमचा फीडबॅक नक्की नोंदवला जाईल! 😊 तुमच्या सपोर्ट आणि शेअरमुळेच लवकरच मोठे AI अपग्रेड येईल!",
+        () => "हा प्रश्न माझ्या ऑफलाइन मर्यादेबाहेरचा आहे 😅 मी फक्त TrimDock च्या 24 Photo, Video, PDF आणि QR टूल्समध्ये मदत करू शकतो. काही सूचना असल्यास Feedback मध्ये नक्की पाठवा! 💙",
+        () => "मी इंटरनेटशिवाय चालतो, त्यामुळे बाहेरील प्रश्नांची उत्तरे देऊ शकत नाही 🙏 खाली \"सर्व टूल्स\" पहा किंवा Feedback मध्ये तुमची सूचना पाठवा — तुमच्या सपोर्टमुळे लवकरच मोठे AI अपग्रेड येईल! 🚀"
       ],
       fallback: () => "मी तुम्हाला फोटो KB कंप्रेस, व्हिडिओ स्प्लिट/म्यूट, PDF मर्ज किंवा Video QR बनवण्यात मदत करू शकतो! खालील चिप्स वापरा. 😊",
       casual: {
@@ -581,7 +637,7 @@
         bored: () => "कंटाळा आला आहे का? 😅 तुमचा एखादा फोटो Coloring Page किंवा Screenshot Beautifier मध्ये टाकून मस्त आर्ट बनवा! 🎨",
         hungry: () => "चहा-नाश्ता करून घ्या! ☕ मी फक्त कोडवर चालतो, तुम्हाला खरी ऊर्जा हवी!",
         music: () => "गाणे म्हणता येत नाही, पण व्हिडिओमधून ऑडिओ वेगळा करणे किंवा स्पीड बदलणे नक्की करू शकतो! 🎵",
-        age: () => "प्रत्येक अपडेटसोबत मी नवीन होतो! सध्या मी v3.8.2 वर आहे! ✨",
+        age: () => "प्रत्येक अपडेटसोबत मी नवीन होतो! सध्या मी v3.8.3 वर आहे! ✨",
         gender: () => "वरच्या Voice बटनावरून Male, Female किंवा Off निवडू शकता! 🎙️",
         botOrHuman: () => "मी 100% ऑफलाइन स्मार्ट असिस्टंट आहे — माणूस नाही, पण मित्रासारखी मदत नक्की करतो! 🤖",
         creator: () => "मला Sachin Prajapati यांनी बनवले आहे — जेणेकरून सर्वांना इंटरनेट आणि जाहिरातींशिवाय मोफत एडिट करता येईल! 🛠️",
@@ -612,7 +668,7 @@
         missYou: () => "मी तर नेहमी इथेच तुमच्या फोनमध्ये आहे! कधीही हाक मारा! 😊",
         loveYou: () => "खूप धन्यवाद! 💙 चला मिळून काहीतरी मस्त बनवूया!",
         motivation: () => "थकला आहात का? थोडा ब्रेक घ्या आणि पाणी प्या! 💧 मग पुन्हा नव्या उत्साहाने काम करूया! 💪",
-        version: () => "सध्या TrimDock v3.8.2 सुरू आहे — नवीन ऑफलाइन टूल्स आणि स्मार्ट असिस्टंटसह! 🚀",
+        version: () => "सध्या TrimDock v3.8.3 सुरू आहे — नवीन ऑफलाइन टूल्स आणि स्मार्ट असिस्टंटसह! 🚀",
         weather: () => "हवामान कसेही असो — ऊन, पाऊस किंवा नेटवर्क नसो — TrimDock ऑफलाइन नेहमी काम करेल! ☔"
       },
       openFolderBtn: "फोल्डर उघडा आणि फाइल निवडा",
@@ -666,15 +722,29 @@
       identity: () => "Soy TrimDock Assistant — ¡un asistente 100% sin conexión! 🔒 Sin servidores ni subidas: ejecuto 24 herramientas de Video, Foto, PDF y QR en tu dispositivo.",
       whatsNew: () => "Lo nuevo en TrimDock:\n• Privacidad/ID: EXIF Scrubber, Redactor PDF/KYC, Cuadrícula Carnet, ID Card PDF\n• Docs: WhatsApp Chat PDF, Factura/Recibo PDF, Notas PDF, Dark→Light PDF\n• Creadores/Media: Redimensionador por lotes, Embellecedor de capturas, Hoja de contactos de video, Divisor de carrusel, Página para colorear, QR Video/Wi-Fi/UPI\n¡Toca abajo para abrir! ✨",
       allTools: () => "TrimDock tiene 24 herramientas offline activas:\n• Video (7): Divisor, Corte de rango, Velocidad/Silencio/Audio, Fotogramas, Redimensionar/Rotar, Video→GIF, Hoja de contactos\n• Foto y PDF (16): Compresor KB, Convertidor, Recortador, Miniaturas, Imagen→PDF, Foto Carnet, Limpiador EXIF, Redactor KYC, Capturas, ID Card PDF, Dark→Light PDF, Colorear, Carrusel, WhatsApp→PDF, Facturas PDF, Notas Manuscritas PDF\n• Utilidades (1): Creador QR Offline",
-      complaint: () => "¡Lo siento mucho! 😅 Parece que no entendí bien lo que necesitabas. Sin problema — elige una opción rápida abajo o cuéntanos qué mejorar! 💙",
+      complaint: () => "Soy un asistente 100% sin conexión — no puedo responder preguntas externas, solo ayudarte un poco con las herramientas de TrimDock. Si tienes algún error en una herramienta o una sugerencia, envíala con captura de pantalla en Opinar y Sugerir — ¡tu comentario será tomado en cuenta! 😊 ¡Con tu apoyo y al compartir, pronto llegará una gran mejora de IA!",
+      complaints: [
+        () => "Soy un asistente 100% sin conexión — no puedo responder preguntas externas, solo ayudarte un poco con las herramientas de TrimDock. Si tienes algún error en una herramienta o una sugerencia, envíala con captura de pantalla en Opinar y Sugerir — ¡tu comentario será tomado en cuenta! 😊 ¡Con tu apoyo y al compartir, pronto llegará una gran mejora de IA!",
+        () => "¡Disculpa! 😅 Al funcionar 100% sin internet, solo puedo ayudarte con las 24 herramientas de TrimDock. Si algo falló o te pareció aburrido, envía una captura en Opinar y Sugerir — ¡lo mejoraremos! 🙏",
+        () => "¡No pasa nada! 💙 Soy una guía ligera sin conexión para las herramientas de Foto, Video, PDF y QR de TrimDock. ¡Tu apoyo nos ayuda a traer una gran mejora de IA pronto! 🚀"
+      ],
       complaintBtnAll: "Todas las Herramientas",
       complaintBtnNew: "Novedades",
       complaintBtnRate: "Opinar y Sugerir",
+      complaintBtnShare: "Compartir App",
+      howToUse: () => "Usar TrimDock es muy fácil (100% sin conexión):\n1. Toca una herramienta → elige un archivo de tu teléfono (sin subir nada a internet).\n2. Ajusta la opción o pulsa el botón → ¡se guarda directo en tu dispositivo!\n\nFormatos aceptados:\n• Fotos: JPG, PNG, WebP\n• Docs: PDF\n• Chat: WhatsApp .ZIP / .TXT\n• Video: MP4, WebM",
+      closingCard: () => "¡Gracias por visitarnos! Que tengas un buen día 😊 Si te gustó TrimDock, déjanos una calificación y compártelo con tus amigos 😄 — ¡con tu apoyo pronto llegará una gran mejora de IA!",
+      emojis: {
+        playful: () => "¡Jeje 😜 Con mucha energía! ¿Qué foto o video editamos hoy?",
+        sad: () => "¿Qué pasó? 😔 ¡Todo saldrá bien! Tómate un respiro — aquí estoy cuando quieras editar algo. 💙",
+        happy: () => "¡Genial! 😊 ¡Qué buena vibra! ¿Qué herramienta abrimos hoy? ✨",
+        thumbs: () => "¡Perfecto! 👍 ¡Listo cuando quieras editar una foto, video o PDF!",
+        other: () => "😄 ¡Lindo emoji! Soy un asistente 100% sin conexión — dime qué herramienta de TrimDock quieres usar."
+      },
       fallbacks: [
-        () => "Puedo ayudarte a comprimir fotos a KB, dividir/silenciar videos, unir PDFs o crear QR de video — ¡100% sin conexión! 😊",
-        () => "¡No capté eso bien! Prueba escribir \"Todas las herramientas\", \"Foto 50 KB\" o \"WhatsApp PDF\". ✨",
-        () => "Tengo 24 herramientas sin conexión listas — dime si quieres editar una foto, cortar un video o crear un PDF. 🎬",
-        () => "Consejo: Escribe \"¿Qué hay de nuevo?\" o \"Todas las herramientas\" para ver todo lo que hace TrimDock! 🚀"
+        () => "Soy un asistente 100% sin conexión — no puedo responder preguntas externas, solo ayudarte un poco con las herramientas de TrimDock. Si tienes algún error en una herramienta o una sugerencia, envíala con captura de pantalla en Opinar y Sugerir — ¡tu comentario será tomado en cuenta! 😊 ¡Con tu apoyo y al compartir, pronto llegará una gran mejora de IA!",
+        () => "Esa pregunta está fuera de mi alcance sin conexión 😅 Solo puedo ayudarte con las 24 herramientas de TrimDock. ¡Envía tus ideas o errores en Opinar y Sugerir! 💙",
+        () => "Funciono completamente sin internet, así que no puedo responder preguntas generales externas 🙏 Toca \"Todas las Herramientas\" abajo o envíanos tu sugerencia. 🚀"
       ],
       fallback: () => "Puedo ayudarte a comprimir fotos a KB, dividir/silenciar videos, unir PDFs o crear QR de video — ¡100% sin conexión! 😊",
       casual: {
@@ -696,7 +766,7 @@
         bored: () => "¿Aburrido? 😅 ¡Prueba convertir una foto en Página para Colorear o en un diseño con Embellecedor de Capturas! 🎨",
         hungry: () => "¡Ve por un café o algo rico! ☕ Yo funciono con JavaScript, tú necesitas energía real.",
         music: () => "No sé cantar, ¡pero sí puedo extraer el audio o cambiar la velocidad de tus videos! 🎵",
-        age: () => "¡Me renuevo con cada actualización — ahora mismo estoy en TrimDock v3.8.2! ✨",
+        age: () => "¡Me renuevo con cada actualización — ahora mismo estoy en TrimDock v3.8.3! ✨",
         gender: () => "Puedes elegir voz Masculina, Femenina o Apagada en la barra superior de Voz. 🎙️",
         botOrHuman: () => "Soy un asistente 100% sin conexión — no soy humano, ¡pero ayudo como un buen amigo! 🤖",
         creator: () => "TrimDock fue creado por Sachin Prajapati para que todos puedan editar gratis y sin internet. 🛠️",
@@ -727,7 +797,7 @@
         missYou: () => "¡Siempre estoy aquí en tu dispositivo cuando me necesites! 😊",
         loveYou: () => "¡Muchas gracias! 💙 ¡Hagamos algo genial juntos!",
         motivation: () => "¿Cansado? ¡Toma un respiro y bebe agua! 💧 Luego seguimos con todo — ¡tú puedes! 💪",
-        version: () => "Estás en TrimDock v3.8.2 — con asistente mejorado y diagnóstico oculto #selftest. 🚀",
+        version: () => "Estás en TrimDock v3.8.3 — con asistente mejorado y diagnóstico oculto #selftest. 🚀",
         weather: () => "Llueva, haga sol o no haya señal — ¡TrimDock funciona sin conexión en cualquier clima! ☔"
       },
       openFolderBtn: "Abrir carpeta y elegir archivo",
@@ -802,25 +872,34 @@
       div.append(row);
     }
     chatMsgs.append(div);
-    chatMsgs.scrollTop = chatMsgs.scrollHeight;
+    window.requestAnimationFrame(() => {
+      chatMsgs.scrollTo({ top: chatMsgs.scrollHeight, behavior: "smooth" });
+    });
     if (sender === "bot" && !options.silent) {
       lastBotText = text;
       speakText(text);
     }
   }
 
-  function maybeShowClosing() {
-    guideCount += 1;
-    if (guideCount % 2 !== 1) return;
+  function showClosingCard() {
     const dict = t();
-    const line = dict.closings[closingIdx % dict.closings.length]();
-    closingIdx += 1;
-    addMessage("bot", line, {
+    addMessage("bot", dict.closingCard(), {
       closing: true,
       silent: true,
       actions: [
-        { label: dict.shareBtn, primary: true, onClick: () => shareTrimDockApp((m) => addMessage("bot", m, { silent: true })) },
-        { label: dict.feedbackBtn, onClick: () => openFeedbackModal("TrimDock Assistant") }
+        { label: dict.complaintBtnRate, primary: true, onClick: () => openFeedbackModal("General App") },
+        { label: dict.complaintBtnShare || "Share App", onClick: () => shareTrimDockApp((m) => addMessage("bot", m, { silent: true })) }
+      ]
+    });
+  }
+
+  function showHonestOfflineReply(text) {
+    const dict = t();
+    addMessage("bot", text, {
+      actions: [
+        { label: dict.complaintBtnAll, primary: true, onClick: () => handleUserQuery("all tools", false) },
+        { label: dict.complaintBtnRate, onClick: () => openFeedbackModal("General App") },
+        { label: dict.complaintBtnShare || "Share App", onClick: () => shareTrimDockApp((m) => addMessage("bot", m, { silent: true })) }
       ]
     });
   }
@@ -912,7 +991,7 @@
     ["missYou", /(miss\s*you|yaad\s*aayi|kahan\s*thi|kahan\s*the|extra[ñn]o)/i],
     ["loveYou", /(love\s*you|pyaar|\bdost\b|\bbestie\b|te\s*quiero)/i],
     ["motivation", /(\bmotivate\b|\btired\b|thak\s*gaya|thak\s*gayi|\bsad\b|udaas|cansado)/i],
-    ["version", /(\bversion\b|kaunsa\s*version|3\.8\.2|update\s*kab|versi[oó]n)/i],
+    ["version", /(\bversion\b|kaunsa\s*version|3\.8\.[23]|update\s*kab|versi[oó]n)/i],
     ["weather", /(mausam|weather|barish|baaris|garmi|clima)/i],
     ["okCool", /^(\bok+\b|\bokay\b|theek\s*hai|achha|accha|sahi\s*hai|\bvale\b|\bbueno\b|ठीक\s*है)$/i]
   ];
@@ -939,6 +1018,13 @@
       .replace(/\b(splate|spliting)\b/g, "split");
   }
 
+  function isEmojiOnly(str) {
+    const trimmed = String(str || "").trim();
+    if (!trimmed) return false;
+    if (/[a-zA-Z0-9\u0900-\u097F]/.test(trimmed)) return false;
+    return /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(trimmed);
+  }
+
   function handleUserQuery(raw, fromDirectTap) {
     const q = String(raw || "").trim();
     if (!q) return;
@@ -946,15 +1032,22 @@
     const low = normalizeVoiceQuery(q);
     const dict = t();
 
-    // 0. Friendly, non-defensive Complaint / Frustration handler
-    if (/(bakwas|bekar|ghatiya|kharab|useless|galat\s*jawab|wrong\s*answer|kuch\s*samajh\s*nahi\s*aaya|samajh\s*nahi\s*aaya|kya\s*bol\s*rah[ia]|kya\s*bak|nonsense|terrible|worst|no\s*sirve|malo|गलत\s*जवाब|बकवास|बेकार|समझ\s*नहीं\s*आया)/i.test(low)) {
-      addMessage("bot", dict.complaint(), {
-        actions: [
-          { label: dict.complaintBtnAll, primary: true, onClick: () => handleUserQuery("all tools", false) },
-          { label: dict.complaintBtnNew, onClick: () => handleUserQuery("what's new", false) },
-          { label: dict.complaintBtnRate, onClick: () => openFeedbackModal("General App") }
-        ]
-      });
+    // 0. Friendly, non-defensive Complaint / Frustration handler (3 rotating replies)
+    if (/(bakwas|bekar|ghatiya|kharab|useless|boring|achcha\s*nahi\s*laga|accha\s*nahi\s*laga|acha\s*nahi\s*laga|repeat\s*mat\s*kar|same\s*reply|ek\s*hi\s*baat|bar\s*bar|galat\s*jawab|wrong\s*answer|kuch\s*samajh\s*nahi\s*aaya|samajh\s*nahi\s*aaya|kya\s*bol\s*rah[ia]|kya\s*bak|nonsense|terrible|worst|no\s*sirve|malo|गलत\s*जवाब|बकवास|बेकार|समझ\s*नहीं\s*आया)/i.test(low)) {
+      const cList = dict.complaints && dict.complaints.length ? dict.complaints : [dict.complaint];
+      const cLine = cList[complaintIdx % cList.length]();
+      complaintIdx += 1;
+      showHonestOfflineReply(cLine);
+      return;
+    }
+
+    // 0a. Emoji-only messages
+    if (isEmojiOnly(q) && dict.emojis) {
+      if (/[😈😜😝🤪😏🔥😎]/u.test(q)) { addMessage("bot", dict.emojis.playful()); return; }
+      if (/[😔😢😭😞💔😩😫🥺]/u.test(q)) { addMessage("bot", dict.emojis.sad()); return; }
+      if (/[😊😄😁❤️💙🥰😍✨🙏]/u.test(q)) { addMessage("bot", dict.emojis.happy()); return; }
+      if (/[👍👌✌️🙌👏🤝]/u.test(q)) { addMessage("bot", dict.emojis.thumbs()); return; }
+      addMessage("bot", dict.emojis.other());
       return;
     }
 
@@ -964,8 +1057,36 @@
       return;
     }
 
-    // 2. What's New / Latest Features (including voice-typing "future", "features", "new picture", "kya picture hai")
-    if (/(what'?s\s*new|new\s*feature|naya\s*kya|\bfuture\b|\bfeatures\b|(?:new|naya|naye|app|kya|latest|all)\s+picture|picture\s+hai|latest|update|naya\s*tool|new\s*tool|naye\s*feature|नया\s*क्या|नए\s*फीचर|नवीन\s*काय|novedades|lo\s*nuevo)/i.test(low) && !/(compress|\bkb\b)/i.test(low)) {
+    // 2. Priority for Privacy / Offline Q&A & What's New (including compound questions)
+    const asksWhatsNew = /(what'?s\s*new|new\s*feature|naya\s*kya|\bfuture\b|\bfeatures\b|(?:new|naya|naye|app|kya|latest|all)\s+picture|picture\s+hai|latest|update|naya\s*tool|new\s*tool|naye\s*feature|नया\s*क्या|नए\s*फीचर|नवीन\s*काय|novedades|lo\s*nuevo)/i.test(low) && !/(compress|\bkb\b)/i.test(low);
+    const asksOffline = /(\boffline\b|bina\s*internet|without\s*internet|net\s*nahi|no\s*internet|offline\s*chalta|sin\s*conexi[oó]n|ऑफलाइन|इंटरनेट\s*शिवाय)/i.test(low) && !/\bqr\b/i.test(low);
+    const asksPrivacy = /(privacy\s*save|data\s*safe|safe\s*hai|data\s*leak|server\s*upload|kahan\s*jata|\bprivacy\b|\bprivacidad\b|सुरक्षित)/i.test(low) && !/(exif|scrub|redact|blackout)/i.test(low);
+
+    if (asksWhatsNew && (asksOffline || asksPrivacy)) {
+      const part1 = asksPrivacy ? dict.casual.privacy() : dict.casual.offline();
+      addMessage("bot", `${part1}\n\n${dict.whatsNew()}`, {
+        actions: [
+          { label: "EXIF Scrubber", primary: true, onClick: () => openToolById("exif") },
+          { label: "WhatsApp PDF", onClick: () => openToolById("whatsapp") },
+          { label: "Invoice PDF", onClick: () => openToolById("invoice") },
+          { label: "Contact Sheet", onClick: () => openToolById("contactsheet") }
+        ]
+      });
+      return;
+    }
+    if (asksOffline && asksPrivacy) {
+      addMessage("bot", `${dict.casual.offline()}\n${dict.casual.privacy()}`);
+      return;
+    }
+    if (asksPrivacy) {
+      addMessage("bot", dict.casual.privacy());
+      return;
+    }
+    if (asksOffline) {
+      addMessage("bot", dict.casual.offline());
+      return;
+    }
+    if (asksWhatsNew) {
       addMessage("bot", dict.whatsNew(), {
         actions: [
           { label: "EXIF Scrubber", primary: true, onClick: () => openToolById("exif") },
@@ -973,6 +1094,18 @@
           { label: "Invoice PDF", onClick: () => openToolById("invoice") },
           { label: "Contact Sheet", onClick: () => openToolById("contactsheet") },
           { label: "Beautifier", onClick: () => openToolById("beautify") }
+        ]
+      });
+      return;
+    }
+
+    // 2a. Tool Step-by-Step Guide & Accepted Formats intent (never auto-opens folder)
+    const asksGuideOrFormat = /(kaise\s*use|use\s*kaise|how\s*to\s*use|how\s*to\s*upload|kaise\s*upload|upload\s*kaise|file\s*upload|kaun\s*sa\s*format|kaunsa\s*format|which\s*format|\bformats?\b|kaise\s*chalaye|chalate\s*kaise|how\s*does\s*it\s*work|kaise\s*kaam|step\s*by\s*step|guide|tutorial|कैसे\s*यूज़|कैसे\s*अपलोड|कौन\s*सा\s*फॉर्मेट|फॉर्मेट|कसे\s*वापरावे|cómo\s*usar|cómo\s*subir|formato)/i.test(low);
+    const asksToolHelp = /\b(help|madad|ayuda)\b/i.test(low) && /\b(photo|video|pdf|qr|exif|redact|idcard|id\s*card|passport|whatsapp|invoice|notes|splitter|compress|trim|crop|convert|gif|beautify|coloring|carousel|contact\s*sheet|dark\s*slide)\b/i.test(low);
+    if (asksGuideOrFormat || asksToolHelp) {
+      addMessage("bot", dict.howToUse(), {
+        actions: [
+          { label: dict.complaintBtnAll, primary: true, onClick: () => handleUserQuery("all tools", false) }
         ]
       });
       return;
@@ -988,7 +1121,6 @@
     if (/(\b(feedback|suggest|suggestion|sujhav|review|rate|bug|report|problem|issue|complain)\b|change\s+app)/i.test(low)) {
       addMessage("bot", dict.feedback());
       openFeedbackModal("General App");
-      maybeShowClosing();
       return;
     }
 
@@ -1008,7 +1140,6 @@
         mode.dispatchEvent(new Event("change", { bubbles: true }));
       }
       addMessage("bot", dict.qr(isVid));
-      maybeShowClosing();
       return;
     }
 
@@ -1021,13 +1152,11 @@
     if (/(invoice|receipt|rent receipt|\bhra\b|billing|\bgst\b|bill pdf)/i.test(low)) {
       openToolById("invoice");
       addMessage("bot", dict.invoice());
-      maybeShowClosing();
       return;
     }
     if (/(handwrit|notes pdf|notebook|ruled paper|assignment pdf|text to hand)/i.test(low)) {
       openToolById("notes");
       addMessage("bot", dict.notes());
-      maybeShowClosing();
       return;
     }
     if (/(batch.*compress|bulk.*resiz|bulk.*compress|batch.*resiz|max width|webp batch)/i.test(low)) {
@@ -1170,6 +1299,9 @@
     for (const [key, pattern] of CASUAL_INTENT_RULES) {
       if (pattern.test(low) && dict.casual && typeof dict.casual[key] === "function") {
         addMessage("bot", dict.casual[key]());
+        if (key === "bye" || key === "greetNight") {
+          showClosingCard();
+        }
         return;
       }
     }
@@ -1185,21 +1317,22 @@
       return;
     }
 
-    if (/(\bthanks\b|thank\s*you|\bthx\b|\bty\b|shukriya|dhanyavad|dhanyavaad|gracias|शुक्रिया|धन्यवाद|धन्यवाद!)/i.test(low)) {
+    if (/(\bthanks\b|thank\s*you|\bthx\b|\bty\b|shukriya|dhanyavad|dhanyavaad|gracias|शुक्रिया|धन्यवाद|धन्यवाद!|\bexit\b)/i.test(low)) {
       addMessage("bot", dict.thanks());
+      showClosingCard();
       return;
     }
 
-    if (/(\bhi\b|\bhello\b|\bhey\b|namaste|namaskar|\bbro\b|\bbhai\b|\bhola\b|नमस्ते|नमस्कार)/i.test(low)) {
+    if (/^(hi+|hello+|hey+|namaste|namaskar|bhai|bro|yo|hola|नमस्ते|नमस्कार)[\s!.,?]*$/i.test(low)) {
       addMessage("bot", dict.greeting());
       return;
     }
 
-    // 10. Rotating 4-line Fallback (never repeats the same line consecutively)
+    // 10. Rotating 3-line Honest Offline Fallback (never repeats the same line consecutively)
     const fbList = dict.fallbacks && dict.fallbacks.length ? dict.fallbacks : [dict.fallback];
     const fbLine = fbList[fallbackIdx % fbList.length]();
     fallbackIdx += 1;
-    addMessage("bot", fbLine);
+    showHonestOfflineReply(fbLine);
   }
 
   function guideWithFolder(toolLine, inputId, fromDirectTap) {
@@ -1219,7 +1352,6 @@
     if (fromDirectTap) {
       triggerFolderPicker(inputId);
     }
-    maybeShowClosing();
   }
 
   function syncLangUI() {

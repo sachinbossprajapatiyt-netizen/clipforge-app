@@ -766,7 +766,11 @@
 
   function handleHashRoute() {
     const id = location.hash ? location.hash.slice(1) : "";
-    if (TOOL_IDS.includes(id)) openTool(id, false);
+    if (TOOL_IDS.includes(id)) {
+      openTool(id, false);
+    } else if (!id && activeTool) {
+      resetToLobby(false);
+    }
   }
   window.addEventListener("hashchange", handleHashRoute);
   handleHashRoute();
@@ -788,7 +792,10 @@
   document.querySelectorAll("[data-tool]").forEach((button) => {
     button.addEventListener("click", () => openTool(button.dataset.tool));
   });
-  $("back-home").addEventListener("click", () => resetToLobby(true));
+  $("back-home").addEventListener("click", () => {
+    resetToLobby(true);
+    history.replaceState(null, "", location.pathname + location.search);
+  });
   document.querySelectorAll(".tool-nav a").forEach((link) => {
     link.addEventListener("click", () => {
       resetToLobby(false);
