@@ -3890,5 +3890,19 @@
       }
     })();
   </script>
+  <script>
+    (() => {
+      function maybeLoadSelfTest() {
+        if (window.location.hash !== "#selftest" || window.__TRIMDOCK_SELFTEST_REQUESTED__) return;
+        window.__TRIMDOCK_SELFTEST_REQUESTED__ = true;
+        const s = document.createElement("script");
+        s.src = "selftest.js";
+        s.defer = true;
+        document.body.appendChild(s);
+      }
+      maybeLoadSelfTest();
+      window.addEventListener("hashchange", maybeLoadSelfTest);
+    })();
+  </script>
 </body>
 </html>
