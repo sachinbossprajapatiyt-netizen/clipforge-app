@@ -38,15 +38,28 @@ jobs:
             npx cap add android
           fi
 
-      - name: Configure Android SDK levels (min 24, compile/target 35)
+      - name: Configure Android SDK levels (min 24, compile/target 36) and version
         run: |
           VARS="android/variables.gradle"
           if [ -f "$VARS" ]; then
             sed -i -E 's/minSdkVersion\s*=\s*[0-9]+/minSdkVersion = 24/g' "$VARS"
-            sed -i -E 's/compileSdkVersion\s*=\s*[0-9]+/compileSdkVersion = 35/g' "$VARS"
-            sed -i -E 's/targetSdkVersion\s*=\s*[0-9]+/targetSdkVersion = 35/g' "$VARS"
+            sed -i -E 's/compileSdkVersion\s*=\s*[0-9]+/compileSdkVersion = 36/g' "$VARS"
+            sed -i -E 's/targetSdkVersion\s*=\s*[0-9]+/targetSdkVersion = 36/g' "$VARS"
             echo "--- android/variables.gradle ---"
             cat "$VARS"
+          fi
+          GRADLE="android/app/build.gradle"
+          if [ -f "$GRADLE" ]; then
+            sed -i -E 's/versionCode\s+[0-9]+/versionCode 2/g' "$GRADLE"
+            sed -i -E 's/versionName\s+"[^"]*"/versionName "1.0.1"/g' "$GRADLE"
+            echo "--- android/app/build.gradle (version) ---"
+            grep -E 'versionCode|versionName' "$GRADLE" || true
+          fi
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SDKMANAGER="${SDK_ROOT:+$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager}"
+          if [ -n "$SDK_ROOT" ] && [ ! -d "$SDK_ROOT/platforms/android-36" ] && [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-36"
           fi
 
       - name: Ensure AndroidManifest.xml permissions
@@ -238,14 +251,25 @@ jobs:
             npx cap add android
           fi
 
-      - name: Configure Android SDK levels (min 24, compile/target 35)
+      - name: Configure Android SDK levels (min 24, compile/target 36) and version
         if: steps.signing.outputs.ready == 'true'
         run: |
           VARS="android/variables.gradle"
           if [ -f "$VARS" ]; then
             sed -i -E 's/minSdkVersion\s*=\s*[0-9]+/minSdkVersion = 24/g' "$VARS"
-            sed -i -E 's/compileSdkVersion\s*=\s*[0-9]+/compileSdkVersion = 35/g' "$VARS"
-            sed -i -E 's/targetSdkVersion\s*=\s*[0-9]+/targetSdkVersion = 35/g' "$VARS"
+            sed -i -E 's/compileSdkVersion\s*=\s*[0-9]+/compileSdkVersion = 36/g' "$VARS"
+            sed -i -E 's/targetSdkVersion\s*=\s*[0-9]+/targetSdkVersion = 36/g' "$VARS"
+          fi
+          GRADLE="android/app/build.gradle"
+          if [ -f "$GRADLE" ]; then
+            sed -i -E 's/versionCode\s+[0-9]+/versionCode 2/g' "$GRADLE"
+            sed -i -E 's/versionName\s+"[^"]*"/versionName "1.0.1"/g' "$GRADLE"
+          fi
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SDKMANAGER="${SDK_ROOT:+$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager}"
+          if [ -n "$SDK_ROOT" ] && [ ! -d "$SDK_ROOT/platforms/android-36" ] && [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-36"
           fi
 
       - name: Ensure AndroidManifest.xml permissions
